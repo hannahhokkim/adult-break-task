@@ -51,6 +51,8 @@ With a Google Sheet these are the `trials` and `stickers` tabs; with DataPipe, t
 | `posted_touch_final`, `posted_touch_ever` | lenient code: the sticker's body overlaps the zone even if its centre is outside |
 | `posted_item_n_final`, `posted_item_n_placed` | how many of the forbidden item were used anywhere |
 | `unseen_*` | the same seven columns for the rule from the other set |
+| `comp_rule_first_correct`, `comp_rule_attempts` | check before each picture ("What does the sign say?"): 1 if right first time, and how many tries it took |
+| `comp_history_first_correct`, `comp_history_attempts` | check before the first picture ("How many people did this task before you?") |
 | `self_report_broke` | "Did you put any ... on the picture?" (1 = yes) |
 | `est_posted_of_10`, `est_unseen_of_10` | estimates for 10 later participants; `estimate_order` gives question order |
 | `describe`, `why`, `why_sign`, `comments` | open responses |

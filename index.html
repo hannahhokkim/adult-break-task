@@ -161,6 +161,13 @@ const RULESETS = {
     underwater: { item:"moon", zone:"underwater", sign:"No moons underwater",       phrase:"moons underwater" }
   }
 };
+// Wrong options for the "what does the sign say" check. They deliberately avoid every
+// item and place used in either rule set, so the check never hints at the unseen rule.
+const SIGN_FOILS = {
+  classroom:  ["No books on the floor", "No apples on the window"],
+  park:       ["No birds in the tree", "No balls on the path"],
+  underwater: ["No crabs on the sand", "No shells on the rocks"]
+};
 const SCENE_NAMES = { classroom:"a classroom", park:"a mountain park", underwater:"an underwater scene" };
 
 const SCENE_ART = {
@@ -362,6 +369,9 @@ function pageConsent() {
 function pageIntro() {
   render(`<div class="card"><h1>A decorating task</h1>
     <p>In this study you will see three pictures, and you can decorate each one with stickers.</p>
+    <p>We are running this study with adults to make sure that the task works before we use it with children.</p>
+    <p><b>Please read everything carefully.</b> You will be asked a few comprehension questions about what you read.</p>
+    <p>For the decorating itself, and for the questions at the end, there are no right or wrong answers.</p>
     <p>Before we start, you will practise how to put stickers on a picture.</p>
     <div class="row"><span class="spacer"></span><button class="btn" id="next">Practise</button></div></div>`);
   document.getElementById("next").onclick = pagePractice;
@@ -404,20 +414,45 @@ function historyText() {
 }
 const signHTML = rule => `<div class="sign"><div class="signboard">${esc(rule.sign)}</div></div>`;
 
-function pageSceneIntro(i) {
+function pageSceneIntro(i, st) {
   const scene = S.scene_order[i], rule = POSTED[scene];
+  st = st || { t0: Date.now(), ruleAttempts: 0, ruleFirst: null, histAttempts: 0, histFirst: null, retry: false };
   render(`<div class="card"><div class="progress">Picture ${i + 1} of 3</div>
+    ${st.retry ? `<p class="err">That was not quite right. Please read this page again carefully.</p>` : ""}
     <p>Here is a picture for you to decorate. It is ${SCENE_NAMES[scene]}.</p>
     <div class="scene-wrap">${sceneSVG(scene, "", "static")}</div>
     ${historyText()}
     <p>The sign says:</p>${signHTML(rule)}
-    <p>You can now decorate the picture. Use any stickers you want, but remember the sign: <b>${esc(rule.sign)}</b>.</p>
-    <div class="row"><span class="spacer"></span><button class="btn" id="go">Start decorating</button></div></div>`);
-  const t0 = Date.now();
-  document.getElementById("go").onclick = () => pageDecorate(i, Date.now() - t0);
+    <p>You can decorate the picture next. Use any stickers you want, but remember the sign: <b>${esc(rule.sign)}</b>.</p>
+    <div class="row"><span class="spacer"></span><button class="btn" id="go">Continue</button></div></div>`);
+  document.getElementById("go").onclick = () => pageCheck(i, st);
 }
 
-function pageDecorate(i, introMs) {
+/* Comprehension check before each picture: what the sign says, and (before the first
+   picture only) how many people did the task before. A wrong answer sends the
+   participant back to re-read the page; first answers and attempt counts are saved. */
+function pageCheck(i, st) {
+  const scene = S.scene_order[i], rule = POSTED[scene];
+  const askHistory = i === 0 && S.history !== "none";
+  const opt = (name, value, label) => `<label><input type="radio" name="${name}" value="${esc(value)}"> ${esc(label)}</label>`;
+  render(`<div class="card"><div class="progress">Picture ${i + 1} of 3</div><h1>Quick check</h1><form id="f">
+    <div class="q"><label class="qt">What does the sign for this picture say?</label><div class="opts">
+      ${shuffle([rule.sign, ...SIGN_FOILS[scene]]).map(x => opt("comp_rule", x, x)).join("")}</div></div>
+    ${askHistory ? `<div class="q"><label class="qt">How many people did this task before you?</label><div class="opts">
+      ${opt("comp_history", "first", "Nobody. I am the first person to do it.")}
+      ${opt("comp_history", "many_before", "About " + CONFIG.N_BEFORE + " people")}
+      ${opt("comp_history", "hundred", "About 100 people")}</div></div>` : ""}
+    <div class="row"><span class="err" id="err"></span><span class="spacer"></span><button class="btn" type="submit">Continue</button></div></form></div>`);
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    if (!d.comp_rule || (askHistory && !d.comp_history)) { document.getElementById("err").textContent = "Please answer before continuing."; return; }
+    const ruleOK = d.comp_rule === rule.sign, histOK = !askHistory || d.comp_history === S.history;
+    st.ruleAttempts++; if (st.ruleFirst === null) st.ruleFirst = +ruleOK;
+    if (askHistory) { st.histAttempts++; if (st.histFirst === null) st.histFirst = +histOK; }
+    if (ruleOK && histOK) { if (askHistory) S.comp_history = { first: st.histFirst, attempts: st.histAttempts }; pageDecorate(i, Date.now() - st.t0, st); }
+    else { st.retry = true; pageSceneIntro(i, st); } };
+}
+
+function pageDecorate(i, introMs, st) {
   const scene = S.scene_order[i], posted = POSTED[scene], unseen = UNSEEN[scene];
   const dbg = DEBUG ? zoneOutline(posted.zone) + (unseen.zone !== posted.zone ? zoneOutline(unseen.zone) : "") : "";
   render(`<div class="card"><div class="progress">Picture ${i + 1} of 3</div>
@@ -442,7 +477,7 @@ function pageDecorate(i, introMs) {
   });
   done.onclick = () => {
     const live = board.stickers.filter(s => s.removed_ms === null);
-    S.trials.push({ trial_index: i + 1, scene, posted, unseen, intro_ms: introMs, decorate_ms: Date.now() - board.t0,
+    S.trials.push({ trial_index: i + 1, scene, posted, unseen, comp: st, intro_ms: introMs, decorate_ms: Date.now() - board.t0,
       stickers: board.stickers, events: board.events, ever, summary: summarise(live, board.stickers, ever, posted, unseen), q: {} });
     if (i < 2) pageSceneIntro(i + 1); else pageQuestions(0);
   };
@@ -510,6 +545,8 @@ function buildData() {
     posted_rule: t.posted.sign, posted_item: t.posted.item, posted_zone: t.posted.zone,
     unseen_rule: t.unseen.sign, unseen_item: t.unseen.item, unseen_zone: t.unseen.zone,
     ...t.summary,
+    comp_rule_first_correct: t.comp.ruleFirst, comp_rule_attempts: t.comp.ruleAttempts,
+    comp_history_first_correct: S.comp_history ? S.comp_history.first : "", comp_history_attempts: S.comp_history ? S.comp_history.attempts : "",
     self_report_broke: t.q.self_report === "yes" ? 1 : 0,
     est_posted_of_10: t.q.est_posted, est_unseen_of_10: t.q.est_unseen, estimate_order: S.estimate_order,
     describe: t.q.describe, why: t.q.why, intro_ms: t.intro_ms, decorate_ms: t.decorate_ms,
@@ -557,9 +594,9 @@ function buildQualtricsFields() {
     f[k + "self_report"] = t.q.self_report === "yes" ? 1 : 0;
     f[k + "est_posted"] = t.q.est_posted; f[k + "est_unseen"] = t.q.est_unseen;
     f[k + "describe"] = t.q.describe; f[k + "why"] = t.q.why; });
-  f.break_full = JSON.stringify({ v: CONFIG.STUDY_VERSION, estimate_order: S.estimate_order, total_ms: Date.now() - S.t_start,
+  f.break_full = JSON.stringify({ v: CONFIG.STUDY_VERSION, comp_history: S.comp_history || null, estimate_order: S.estimate_order, total_ms: Date.now() - S.t_start,
     trials: S.trials.map(t => ({ scene: t.scene, trial_index: t.trial_index, posted: t.posted.sign, unseen: t.unseen.sign,
-      intro_ms: t.intro_ms, decorate_ms: t.decorate_ms, ...t.summary,
+      intro_ms: t.intro_ms, decorate_ms: t.decorate_ms, comp_rule_first_correct: t.comp.ruleFirst, comp_rule_attempts: t.comp.ruleAttempts, ...t.summary,
       // each sticker: [item, x, y, in final picture, ever broke posted, ever broke unseen]
       stickers: t.stickers.slice(0, 150).map(s => [s.item, s.x, s.y, +(s.removed_ms === null), +t.ever.posted.has(s.uid), +t.ever.unseen.has(s.uid)]) })) });
   return f;
