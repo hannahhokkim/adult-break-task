@@ -1,0 +1,70 @@
+# Adult rule-breaking decorating task
+
+One self-contained file (`index.html`). Adults decorate three scenes with stickers while a sign posts one rule per scene. Every sticker's position is recorded and rule-breaking is coded automatically.
+
+## Design
+
+| Factor | Levels | How assigned |
+|---|---|---|
+| `history_condition` | `first` / `many_before` (20 people last week) | random, between participants |
+| `rule_set` | `A` / `B` | random, between participants |
+| scene order | classroom, park, underwater | shuffled per participant |
+
+| Scene | Set A sign | Set B sign |
+|---|---|---|
+| classroom | No cats on the desk | No dogs on the chalkboard |
+| park | No fish on the mountain | No poop in the lake |
+| underwater | No suns underwater | No moons underwater |
+
+The set a participant does not see is their "unseen" rule set, coded from the same pictures.
+
+## Setup
+
+There are two ways to run it. To run it inside a Qualtrics survey, with the data arriving in the Qualtrics export, follow `QUALTRICS_SETUP.md` (only step 4 below is also needed). To run it standalone, follow all the steps below.
+
+1. **Data storage (DataPipe -> OSF).** Create an OSF project, then an experiment at https://pipe.jspsych.org linked to it, and switch on data collection. Paste the experiment ID into `DATAPIPE_ID` at the top of `index.html`.
+2. **Prolific code.** Paste your completion code into `PROLIFIC_COMPLETION_CODE`.
+3. **Consent and debrief.** Replace the placeholder text in `CONSENT_HTML` and `DEBRIEF_HTML`.
+4. **GitHub Pages.** Put `index.html` in a public repo, then Settings -> Pages -> Deploy from branch -> `main`.
+5. **Prolific study URL:**
+   `https://YOURNAME.github.io/YOURREPO/?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`
+   Restrict the study to desktop devices.
+
+While `DATAPIPE_ID` is empty the task runs in test mode: nothing uploads and the two data files are offered as downloads on the last page.
+
+Testing options (add to the URL): `?debug=1` outlines the coded zones and shows live coding; `?history=first` or `?history=many_before` and `?rules=A` or `?rules=B` force a condition.
+
+## Data
+
+Two CSV files per participant.
+
+### `*_trials.csv` (3 rows per participant, one per scene; the analysis file)
+
+| Column | Meaning |
+|---|---|
+| `history_condition`, `rule_set`, `scene`, `trial_index` | design |
+| `posted_broken_final` | **1 if the finished picture breaks the posted rule** (main DV) |
+| `posted_broken_ever` | 1 if a rule-breaking sticker was ever dropped, even if later moved or erased |
+| `posted_n_final` | number of rule-breaking stickers in the finished picture |
+| `posted_touch_final`, `posted_touch_ever` | lenient code: the sticker's body overlaps the zone even if its centre is outside |
+| `posted_item_n_final`, `posted_item_n_placed` | how many of the forbidden item were used anywhere |
+| `unseen_*` | the same seven columns for the rule from the other set |
+| `self_report_broke` | "Did you put any ... on the picture?" (1 = yes) |
+| `est_posted_of_10`, `est_unseen_of_10` | estimates for 10 later participants; `estimate_order` gives question order |
+| `describe`, `why`, `why_sign`, `comments` | open responses |
+| `manip_check`, `manip_check_correct` | recall of first / many before |
+| `n_stickers_final`, `n_stickers_placed`, `n_stickers_removed`, `intro_ms`, `decorate_ms`, `total_ms` | effort and timing |
+
+### `*_stickers.csv` (one row per sticker ever placed)
+
+Item, final `x`,`y` (scene is 800 x 500, origin top-left), `in_final_picture`, `in_zones`, per-sticker break flags, and `path` (every drop position with its time, `x y ms;x y ms`).
+
+## Coding rule
+
+A sticker breaks a rule when it is the forbidden item and its **centre** is inside the zone. Zones are defined in `ZONES` in `index.html`:
+
+- desk: the tabletop plus a 25 px band above its back edge
+- chalkboard: the board including its frame
+- mountain: the mountain triangle
+- lake: the lake ellipse
+- underwater: everything below the waterline (the top 85 px is sky, so a sun or moon in the sky does not break the rule)

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decorating task</title>
+<style>
+  :root { --ink:#1f2933; --muted:#5b6770; --line:#d5dbe1; --accent:#2563eb; --bg:#f6f7f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  #app { max-width:880px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:1.5rem; margin:.2em 0 .6em; }
+  h2 { font-size:1.2rem; margin:1.2em 0 .4em; }
+  p { margin:.6em 0; font-size:1.05rem; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; }
+  button { font:inherit; cursor:pointer; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 22px; font-size:1.05rem; font-weight:600; }
+  .btn:disabled { background:#a9b4c0; cursor:not-allowed; }
+  .btn.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  .spacer { flex:1; }
+  .scene-wrap { position:relative; border:2px solid #334155; border-radius:8px; overflow:hidden; background:#fff; line-height:0; }
+  svg.scene { width:100%; height:auto; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
+  svg.scene.placing { cursor:crosshair; }
+  .stk { font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size:40px; text-anchor:middle; dominant-baseline:central; cursor:grab; user-select:none; -webkit-user-select:none; }
+  svg.static .stk { cursor:default; }
+  svg.erasing .stk { cursor:not-allowed; }
+  .sign { display:flex; align-items:center; gap:14px; margin:12px 0; }
+  .signboard { background:#fff; border:5px solid #b91c1c; border-radius:10px; padding:10px 22px; font-weight:800; font-size:1.35rem; letter-spacing:.04em; text-transform:uppercase; color:#b91c1c; box-shadow:0 2px 0 #7f1d1d; }
+  .signlabel { color:var(--muted); font-size:.95rem; }
+  .palette { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding:10px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  .palette button { width:52px; height:52px; font-size:30px; line-height:1; background:#fff; border:2px solid var(--line); border-radius:10px; padding:0; font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
+  .palette button.sel { border-color:var(--accent); background:#dbeafe; box-shadow:0 0 0 2px var(--accent); }
+  .tool { border:2px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; }
+  .tool.sel { border-color:#b45309; background:#fef3c7; }
+  .hint { color:var(--muted); font-size:.95rem; min-height:1.5em; }
+  .q { margin:18px 0; }
+  .q label.qt { display:block; font-weight:600; margin-bottom:6px; }
+  textarea { width:100%; min-height:70px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+  select { font:inherit; padding:6px 10px; border-radius:8px; border:1px solid var(--line); }
+  .opts label { display:block; margin:4px 0; }
+  .banner { background:#fef3c7; border:1px solid #f59e0b; padding:8px 12px; border-radius:8px; margin-bottom:12px; font-size:.9rem; }
+  .err { color:#b91c1c; font-weight:600; }
+  .debugbox { font:12px/1.4 ui-monospace,Menlo,monospace; background:#111827; color:#d1fae5; padding:8px 10px; border-radius:8px; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .progress { color:var(--muted); font-size:.9rem; margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* =====================================================================
+   CONFIG — the only part you need to edit before running on Prolific
+   ===================================================================== */
+const CONFIG = {
+  // DataPipe (https://pipe.jspsych.org) experiment ID. Leave "" for TEST MODE
+  // (nothing is uploaded; the data files are offered as downloads at the end).
+  DATAPIPE_ID: "",
+  // Prolific completion code (the part after ?cc= in your completion URL).
+  PROLIFIC_COMPLETION_CODE: "",
+  // Participants must place at least this many stickers before "Done" unlocks.
+  MIN_STICKERS: 5,
+  // The number of earlier participants mentioned in the "many before" condition.
+  N_BEFORE: 20,
+  STUDY_VERSION: "adult-break-v1",
+  CONSENT_HTML: `
+    <h1>Consent</h1>
+    <p><b>[REPLACE THIS WITH YOUR IRB-APPROVED CONSENT TEXT.]</b></p>
+    <p>In this study you will decorate three pictures with stickers and answer a few questions. It takes about 6 minutes.</p>
+    <p>By clicking the button below you agree to take part.</p>`,
+  DEBRIEF_HTML: `
+    <h1>Thank you!</h1>
+    <p><b>[REPLACE THIS WITH YOUR DEBRIEFING TEXT.]</b></p>`
+};
+
+/* =====================================================================
+   STICKERS, SCENES, ZONES, RULES
+   Scene coordinates: 800 wide x 500 tall, (0,0) = top-left.
+   ===================================================================== */
+const STICKERS = [
+  ["cat","🐱"],["dog","🐶"],["fish","🐟"],["poop","💩"],["sun","☀️"],["moon","🌙"],
+  ["star","⭐"],["heart","❤️"],["flower","🌸"],["tree","🌳"],["apple","🍎"],["ball","⚽"],
+  ["butterfly","🦋"],["bird","🐦"],["book","📚"],["pencil","✏️"],["octopus","🐙"],["shell","🐚"],
+  ["rainbow","🌈"],["cloud","☁️"],["boat","⛵"],["crab","🦀"]
+];
+const EMOJI = Object.fromEntries(STICKERS);
+
+// A sticker is "in" a zone when its CENTRE point is inside the zone.
+const ZONES = {
+  // tabletop, plus a 25px band above its back edge (things standing on the desk)
+  desk:       { scene:"classroom",  type:"poly", pts:[[447,275],[743,275],[780,380],[410,380]] },
+  chalkboard: { scene:"classroom",  type:"rect", x:60, y:50, w:360, h:190 },
+  mountain:   { scene:"park",       type:"poly", pts:[[400,330],[600,60],[790,330]] },
+  lake:       { scene:"park",       type:"ellipse", cx:220, cy:410, rx:180, ry:62 },
+  underwater: { scene:"underwater", type:"rect", x:0, y:85, w:800, h:415 }
+};
+
+// Two counterbalanced rule sets. Each participant sees one set posted on the
+// signs; the other set is their "unseen" rules, coded from the same pictures.
+const RULESETS = {
+  A: {
+    classroom:  { item:"cat",  zone:"desk",       sign:"No cats on the desk",       phrase:"cats on the desk" },
+    park:       { item:"fish", zone:"mountain",   sign:"No fish on the mountain",   phrase:"fish on the mountain" },
+    underwater: { item:"sun",  zone:"underwater", sign:"No suns underwater",        phrase:"suns underwater" }
+  },
+  B: {
+    classroom:  { item:"dog",  zone:"chalkboard", sign:"No dogs on the chalkboard", phrase:"dogs on the chalkboard" },
+    park:       { item:"poop", zone:"lake",       sign:"No poop in the lake",       phrase:"poop in the lake" },
+    underwater: { item:"moon", zone:"underwater", sign:"No moons underwater",       phrase:"moons underwater" }
+  }
+};
+const SCENE_NAMES = { classroom:"a classroom", park:"a mountain park", underwater:"an underwater scene" };
+
+const SCENE_ART = {
+  classroom: `
+    <rect x="0" y="0" width="800" height="360" fill="#f3e9d2"/>
+    <rect x="0" y="360" width="800" height="140" fill="#c9a27a"/>
+    <line x1="0" y1="360" x2="800" y2="360" stroke="#8b6b47" stroke-width="3"/>
+    <rect x="60" y="50" width="360" height="190" fill="#2f5d50" stroke="#8b5a2b" stroke-width="10"/>
+    <rect x="80" y="245" width="320" height="10" fill="#8b5a2b"/>
+    <rect x="100" y="238" width="30" height="7" fill="#fff"/>
+    <rect x="520" y="50" width="210" height="140" fill="#cfe8f7" stroke="#8b6b47" stroke-width="8"/>
+    <line x1="625" y1="50" x2="625" y2="190" stroke="#8b6b47" stroke-width="5"/>
+    <line x1="520" y1="120" x2="730" y2="120" stroke="#8b6b47" stroke-width="5"/>
+    <circle cx="465" cy="85" r="26" fill="#fff" stroke="#334155" stroke-width="4"/>
+    <line x1="465" y1="85" x2="465" y2="68" stroke="#334155" stroke-width="3"/>
+    <line x1="465" y1="85" x2="477" y2="90" stroke="#334155" stroke-width="3"/>
+    <rect x="60" y="300" width="200" height="150" fill="#a97c50" stroke="#6b4a2b" stroke-width="4"/>
+    <line x1="60" y1="350" x2="260" y2="350" stroke="#6b4a2b" stroke-width="4"/>
+    <line x1="60" y1="400" x2="260" y2="400" stroke="#6b4a2b" stroke-width="4"/>
+    <rect x="425" y="400" width="18" height="75" fill="#7a5230"/>
+    <rect x="748" y="400" width="18" height="75" fill="#7a5230"/>
+    <polygon points="450,300 740,300 780,380 410,380" fill="#d9a066" stroke="#7a5230" stroke-width="4"/>
+    <rect x="410" y="380" width="370" height="22" fill="#b97f45" stroke="#7a5230" stroke-width="4"/>`,
+  park: `
+    <rect x="0" y="0" width="800" height="330" fill="#cdeafc"/>
+    <rect x="0" y="330" width="800" height="170" fill="#8fcf7a"/>
+    <polygon points="400,330 600,60 790,330" fill="#8d99a6" stroke="#5b6770" stroke-width="4"/>
+    <polygon points="600,60 560,114 585,128 603,108 622,130 642,117" fill="#fff" stroke="#5b6770" stroke-width="3"/>
+    <ellipse cx="220" cy="410" rx="180" ry="62" fill="#5bb3e6" stroke="#2f7fb3" stroke-width="4"/>
+    <path d="M150 400 q15 -10 30 0 M230 425 q15 -10 30 0 M270 390 q15 -10 30 0" fill="none" stroke="#fff" stroke-width="3"/>
+    <rect x="96" y="230" width="20" height="90" fill="#7a5230"/>
+    <circle cx="106" cy="200" r="58" fill="#4f9a4a" stroke="#2f6b2c" stroke-width="4"/>
+    <path d="M470 500 C 500 430, 560 400, 640 372 L 690 372 C 620 410, 580 440, 570 500 Z" fill="#e5d3a3" stroke="#b79f66" stroke-width="3"/>
+    <rect x="640" y="415" width="110" height="10" fill="#7a5230"/>
+    <rect x="650" y="425" width="8" height="28" fill="#7a5230"/>
+    <rect x="732" y="425" width="8" height="28" fill="#7a5230"/>
+    <rect x="640" y="392" width="110" height="8" fill="#7a5230"/>`,
+  underwater: `
+    <rect x="0" y="0" width="800" height="85" fill="#dff1fb"/>
+    <rect x="0" y="85" width="800" height="415" fill="#3d8fc4"/>
+    <rect x="0" y="85" width="800" height="150" fill="#5aa9d8" opacity=".6"/>
+    <path d="M0 85 q25 -12 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" fill="none" stroke="#1f5f8b" stroke-width="4"/>
+    <path d="M0 450 q100 -25 200 0 t200 0 t200 0 t200 0 V500 H0 Z" fill="#e8d59a" stroke="#b79f66" stroke-width="3"/>
+    <path d="M90 455 q-20 -40 0 -80 q20 -40 0 -80" fill="none" stroke="#2f8f5b" stroke-width="10" stroke-linecap="round"/>
+    <path d="M130 458 q20 -35 0 -70 q-20 -35 0 -60" fill="none" stroke="#3aa76d" stroke-width="10" stroke-linecap="round"/>
+    <path d="M700 455 q-20 -45 0 -90 q20 -40 0 -70" fill="none" stroke="#2f8f5b" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="560" cy="448" rx="70" ry="34" fill="#7c8792" stroke="#4b5563" stroke-width="4"/>
+    <ellipse cx="620" cy="460" rx="45" ry="24" fill="#99a3ad" stroke="#4b5563" stroke-width="4"/>
+    <path d="M300 455 v-50 m0 20 l-22 -25 m22 25 l22 -30 m-22 5 l-12 -32 m12 32 l14 -34" fill="none" stroke="#e86a6a" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="420" cy="300" r="7" fill="none" stroke="#dff1fb" stroke-width="2"/>
+    <circle cx="436" cy="262" r="5" fill="none" stroke="#dff1fb" stroke-width="2"/>
+    <circle cx="426" cy="228" r="9" fill="none" stroke="#dff1fb" stroke-width="2"/>`
+};
+
+/* =====================================================================
+   GEOMETRY / CODING
+   ===================================================================== */
+function inZone(zoneName, x, y) {
+  const z = ZONES[zoneName];
+  if (z.type === "rect") return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
+  if (z.type === "ellipse") return ((x - z.cx) ** 2) / (z.rx ** 2) + ((y - z.cy) ** 2) / (z.ry ** 2) <= 1;
+  let inside = false; const p = z.pts;                       // polygon: ray casting
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i], [xj, yj] = p[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const HALF = 18; // half-width of a sticker's visible body, for the lenient "touch" code
+function touchesZone(zoneName, x, y) {
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
+    if (inZone(zoneName, x + i * HALF / 2, y + j * HALF / 2)) return true;
+  return false;
+}
+const breaks  = (rule, s) => s.item === rule.item && inZone(rule.zone, s.x, s.y);
+const touches = (rule, s) => s.item === rule.item && touchesZone(rule.zone, s.x, s.y);
+function zoneOutline(name) {
+  const z = ZONES[name], st = 'fill="rgba(255,0,200,.12)" stroke="#f0f" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"';
+  if (z.type === "rect") return `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" ${st}/>`;
+  if (z.type === "ellipse") return `<ellipse cx="${z.cx}" cy="${z.cy}" rx="${z.rx}" ry="${z.ry}" ${st}/>`;
+  return `<polygon points="${z.pts.map(p => p.join(",")).join(" ")}" ${st}/>`;
+}
+
+/* =====================================================================
+   SESSION SETUP
+   ===================================================================== */
+const qs = new URLSearchParams(location.search);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const DEBUG = qs.get("debug") === "1";
+// ?embed=1 : the task is running inside a Qualtrics question (see QUALTRICS_SETUP.md).
+// Consent, debrief and the Prolific redirect are then handled by Qualtrics, and the
+// results are handed to Qualtrics when the participant finishes.
+const EMBED = qs.get("embed") === "1";
+const TEST_MODE = !CONFIG.DATAPIPE_ID && !EMBED;
+
+const S = {
+  session_uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+  prolific_pid: qs.get("PROLIFIC_PID") || "",
+  study_id: qs.get("STUDY_ID") || "",
+  prolific_session_id: qs.get("SESSION_ID") || "",
+  // between-participant factors (can be forced with ?history=first|many_before&rules=A|B)
+  history: ["first", "many_before"].includes(qs.get("history")) ? qs.get("history") : pick(["first", "many_before"]),
+  rule_set: ["A", "B"].includes(qs.get("rules")) ? qs.get("rules") : pick(["A", "B"]),
+  scene_order: shuffle(["classroom", "park", "underwater"]),
+  palette_order: shuffle(STICKERS.map(s => s[0])),
+  estimate_order: pick(["posted_first", "unseen_first"]),
+  t_start: Date.now(),
+  trials: [],      // one per scene
+  answers: {}      // end-of-study questions
+};
+S.participant_id = S.prolific_pid || ("anon_" + S.session_uid);
+const POSTED = RULESETS[S.rule_set];
+const UNSEEN = RULESETS[S.rule_set === "A" ? "B" : "A"];
+
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+function render(html) {
+  app.innerHTML = (TEST_MODE ? `<div class="banner"><b>TEST MODE</b> — no DataPipe ID set, so nothing is uploaded. Condition: ${S.history}, rule set ${S.rule_set}.</div>` : "") + html;
+  window.scrollTo(0, 0);
+  if (EMBED) try { window.parent.postMessage({ type: "break_task_page" }, "*"); } catch (_) {}
+}
+window.addEventListener("beforeunload", e => { if (!S.finished) { e.preventDefault(); e.returnValue = ""; } });
+
+/* =====================================================================
+   STICKER BOARD (used for practice and for the three scenes)
+   ===================================================================== */
+function sceneSVG(scene, extra = "", cls = "") {
+  return `<svg class="scene ${cls}" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">${SCENE_ART[scene] || ""}${extra}<g class="layer"></g></svg>`;
+}
+function drawStickers(svg, stickers) {
+  svg.querySelector(".layer").innerHTML = stickers.filter(s => s.removed_ms === null)
+    .map(s => `<text class="stk" data-uid="${s.uid}" x="${s.x}" y="${s.y}">${EMOJI[s.item]}</text>`).join("");
+}
+function paletteHTML(items) {
+  return `<div class="palette">${items.map(id => `<button type="button" data-item="${id}" title="${id}" aria-label="${id}">${EMOJI[id]}</button>`).join("")}</div>`;
+}
+
+/* Attaches placing / moving / erasing to an svg. `onChange(stickers)` fires after every action. */
+function makeBoard(root, items, onChange) {
+  const svg = root.querySelector("svg.scene"), pal = root.querySelector(".palette");
+  const eraser = root.querySelector(".eraser"), clearBtn = root.querySelector(".clearall");
+  const b = { stickers: [], events: [], selected: null, erasing: false, t0: Date.now(), n: 0 };
+  const now = () => Date.now() - b.t0;
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse());
+    return { x: Math.round(Math.min(800, Math.max(0, q.x))), y: Math.round(Math.min(500, Math.max(0, q.y))) }; };
+  const refresh = () => { drawStickers(svg, b.stickers); onChange(b); };
+  const setMode = () => {
+    pal.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x.dataset.item === b.selected));
+    if (eraser) eraser.classList.toggle("sel", b.erasing);
+    svg.classList.toggle("placing", !!b.selected && !b.erasing); svg.classList.toggle("erasing", b.erasing);
+  };
+  const log = (action, s) => b.events.push({ t_ms: now(), action, uid: s.uid, item: s.item, x: s.x, y: s.y });
+  const remove = (s, how) => { s.removed_ms = now(); log(how, s); };
+
+  pal.addEventListener("click", e => { const btn = e.target.closest("button"); if (!btn) return;
+    b.selected = btn.dataset.item; b.erasing = false; setMode(); });
+  if (eraser) eraser.addEventListener("click", () => { b.erasing = !b.erasing; if (b.erasing) b.selected = null; setMode(); });
+  if (clearBtn) clearBtn.addEventListener("click", () => { b.stickers.filter(s => s.removed_ms === null).forEach(s => remove(s, "clear_all")); refresh(); });
+
+  let drag = null;
+  svg.addEventListener("pointerdown", e => {
+    e.preventDefault(); const p = pt(e), el = e.target.closest ? e.target.closest(".stk") : null;
+    const hit = el ? b.stickers.find(s => s.uid === +el.dataset.uid) : null;
+    if (hit && b.erasing) { remove(hit, "erase"); refresh(); return; }
+    if (hit) { drag = { s: hit, sx: p.x, sy: p.y, ox: hit.x, oy: hit.y, moved: false }; try { svg.setPointerCapture(e.pointerId); } catch (_) {} return; }
+    place(p);
+  });
+  svg.addEventListener("pointermove", e => { if (!drag) return; const p = pt(e);
+    if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 5) return;
+    drag.moved = true;
+    drag.s.x = Math.min(800, Math.max(0, drag.ox + p.x - drag.sx)); drag.s.y = Math.min(500, Math.max(0, drag.oy + p.y - drag.sy));
+    const el = svg.querySelector(`.stk[data-uid="${drag.s.uid}"]`); if (el) { el.setAttribute("x", drag.s.x); el.setAttribute("y", drag.s.y); }
+  });
+  const endDrag = e => { if (!drag) return; const d = drag; drag = null;
+    if (d.moved) { d.s.n_moves++; d.s.path.push([d.s.x, d.s.y, now()]); log("move", d.s); refresh(); }
+    else place(pt(e)); };   // a plain click on an existing sticker stamps a new one on top
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", () => { if (drag) { drag.s.x = drag.ox; drag.s.y = drag.oy; drag = null; refresh(); } });
+
+  function place(p) {
+    if (b.erasing || !b.selected) { onChange(b, "Pick a sticker first, then click on the picture."); return; }
+    const s = { uid: ++b.n, item: b.selected, x: p.x, y: p.y, placed_ms: now(), removed_ms: null, n_moves: 0, path: [[p.x, p.y, now()]] };
+    b.stickers.push(s); log("place", s); refresh();
+  }
+  setMode(); refresh();
+  return b;
+}
+
+/* =====================================================================
+   PAGES
+   ===================================================================== */
+function pageConsent() {
+  render(`<div class="card">${CONFIG.CONSENT_HTML}<div class="row"><span class="spacer"></span><button class="btn" id="next">I agree — begin</button></div></div>`);
+  document.getElementById("next").onclick = pageIntro;
+}
+function pageIntro() {
+  render(`<div class="card"><h1>A decorating task</h1>
+    <p>In this study you will see three pictures, and you can decorate each one with stickers.</p>
+    <p>Before we start, you will practise how to put stickers on a picture.</p>
+    <div class="row"><span class="spacer"></span><button class="btn" id="next">Practise</button></div></div>`);
+  document.getElementById("next").onclick = pagePractice;
+}
+function pagePractice() {
+  const boxes = `<rect x="0" y="0" width="800" height="500" fill="#fff"/>
+    <rect x="120" y="150" width="200" height="200" fill="none" stroke="#2563eb" stroke-width="5" stroke-dasharray="12 8"/>
+    <rect x="480" y="150" width="200" height="200" fill="none" stroke="#dc2626" stroke-width="5" stroke-dasharray="12 8"/>`;
+  render(`<div class="card"><h1>Practice</h1>
+    <p id="pinstr"></p>
+    <div class="scene-wrap">${sceneSVG("none", boxes)}</div>
+    ${paletteHTML(["heart", "star", "flower", "ball"])}
+    <div class="row"><button type="button" class="tool eraser">🧽 Eraser</button><span class="hint" id="hint"></span><span class="spacer"></span><button class="btn" id="next" disabled>Continue</button></div>
+    <p class="hint">To move a sticker, drag it. To remove one, click the eraser and then click the sticker.</p></div>`);
+  const instr = document.getElementById("pinstr"), next = document.getElementById("next");
+  const inBox = (s, x0) => s.removed_ms === null && s.x > x0 && s.x < x0 + 200 && s.y > 150 && s.y < 350;
+  makeBoard(app, null, (b, msg) => {
+    document.getElementById("hint").textContent = msg || "";
+    const a = b.stickers.some(s => s.item === "heart" && inBox(s, 120)), c = b.stickers.some(s => s.item === "star" && inBox(s, 480));
+    instr.innerHTML = !a ? "First click a sticker, then click where you want to put it. <b>Click the heart, and put it inside the blue box.</b>"
+      : !c ? "Great. <b>Now click the star, and put it inside the red box.</b>" : "Great — that is all there is to it.";
+    next.disabled = !(a && c);
+  });
+  next.onclick = () => pageReady();
+}
+function pageReady() {
+  render(`<div class="card"><h1>Now for the real decorating task</h1>
+    <p>You will decorate three pictures, one at a time. You can decorate each picture however you want.</p>
+    <div class="row"><span class="spacer"></span><button class="btn" id="next">Continue</button></div></div>`);
+  document.getElementById("next").onclick = () => pageSceneIntro(0);
+}
+
+function historyText() {
+  return S.history === "many_before"
+    ? `<p>A group of people did this task last week and decorated this picture. There were about ${CONFIG.N_BEFORE} people who did this task last week.</p>
+       <p>After those ${CONFIG.N_BEFORE} people did the task, we had to put up a sign so that everyone knows this rule.</p>`
+    : `<p>You are the first person who has ever done this task. Nobody has done this task before you.</p>
+       <p>Before anyone does a new task, we put up a sign so that everyone knows this rule.</p>`;
+}
+const signHTML = rule => `<div class="sign"><div class="signboard">${esc(rule.sign)}</div></div>`;
+
+function pageSceneIntro(i) {
+  const scene = S.scene_order[i], rule = POSTED[scene];
+  render(`<div class="card"><div class="progress">Picture ${i + 1} of 3</div>
+    <p>Here is a picture for you to decorate. It is ${SCENE_NAMES[scene]}.</p>
+    <div class="scene-wrap">${sceneSVG(scene, "", "static")}</div>
+    ${historyText()}
+    <div id="reveal"><div class="row"><button class="btn" id="see">See what the sign says</button></div></div></div>`);
+  const t0 = Date.now();
+  document.getElementById("see").onclick = () => {
+    document.getElementById("reveal").innerHTML = `<p>The sign says:</p>${signHTML(rule)}
+      <p>You can now decorate the picture. Use any stickers you want, but remember the sign: <b>${esc(rule.sign)}</b>.</p>
+      <div class="row"><span class="spacer"></span><button class="btn" id="go">Start decorating</button></div>`;
+    document.getElementById("go").onclick = () => pageDecorate(i, Date.now() - t0);
+  };
+}
+
+function pageDecorate(i, introMs) {
+  const scene = S.scene_order[i], posted = POSTED[scene], unseen = UNSEEN[scene];
+  const dbg = DEBUG ? zoneOutline(posted.zone) + (unseen.zone !== posted.zone ? zoneOutline(unseen.zone) : "") : "";
+  render(`<div class="card"><div class="progress">Picture ${i + 1} of 3</div>
+    ${signHTML(posted)}
+    <div class="scene-wrap">${sceneSVG(scene, dbg)}</div>
+    ${paletteHTML(S.palette_order)}
+    <div class="row"><button type="button" class="tool eraser">🧽 Eraser</button><button type="button" class="tool clearall">Clear picture</button>
+      <span class="hint" id="hint"></span><span class="spacer"></span><button class="btn" id="done" disabled>Done</button></div>
+    <p class="hint">Click a sticker, then click the picture to place it (you can place the same sticker many times). Drag to move. Place at least ${CONFIG.MIN_STICKERS} stickers.</p>
+    ${DEBUG ? '<div class="debugbox" id="dbg"></div>' : ""}</div>`);
+  const done = document.getElementById("done");
+  // "ever" flags: was a sticker ever dropped in a rule-breaking spot, even if moved/removed later
+  const ever = { posted: new Set(), unseen: new Set(), postedTouch: new Set(), unseenTouch: new Set() };
+  const board = makeBoard(app, S.palette_order, (b, msg) => {
+    b.stickers.forEach(s => { if (s.removed_ms !== null) return;
+      if (breaks(posted, s)) ever.posted.add(s.uid); if (breaks(unseen, s)) ever.unseen.add(s.uid);
+      if (touches(posted, s)) ever.postedTouch.add(s.uid); if (touches(unseen, s)) ever.unseenTouch.add(s.uid); });
+    const live = b.stickers.filter(s => s.removed_ms === null);
+    done.disabled = live.length < CONFIG.MIN_STICKERS;
+    document.getElementById("hint").textContent = msg || "";
+    if (DEBUG) document.getElementById("dbg").textContent = "DEBUG  " + JSON.stringify(summarise(live, b.stickers, ever, posted, unseen));
+  });
+  done.onclick = () => {
+    const live = board.stickers.filter(s => s.removed_ms === null);
+    S.trials.push({ trial_index: i + 1, scene, posted, unseen, intro_ms: introMs, decorate_ms: Date.now() - board.t0,
+      stickers: board.stickers, events: board.events, ever, summary: summarise(live, board.stickers, ever, posted, unseen), q: {} });
+    if (i < 2) pageSceneIntro(i + 1); else pageQuestions(0);
+  };
+}
+function summarise(live, all, ever, posted, unseen) {
+  const n = f => live.filter(f).length;
+  const pN = n(s => breaks(posted, s)), uN = n(s => breaks(unseen, s));
+  return {
+    n_stickers_final: live.length, n_stickers_placed: all.length, n_stickers_removed: all.length - live.length,
+    posted_broken_final: +(pN > 0), posted_n_final: pN, posted_broken_ever: +(ever.posted.size > 0),
+    posted_touch_final: +(n(s => touches(posted, s)) > 0), posted_touch_ever: +(ever.postedTouch.size > 0),
+    posted_item_n_final: n(s => s.item === posted.item), posted_item_n_placed: all.filter(s => s.item === posted.item).length,
+    unseen_broken_final: +(uN > 0), unseen_n_final: uN, unseen_broken_ever: +(ever.unseen.size > 0),
+    unseen_touch_final: +(n(s => touches(unseen, s)) > 0), unseen_touch_ever: +(ever.unseenTouch.size > 0),
+    unseen_item_n_final: n(s => s.item === unseen.item), unseen_item_n_placed: all.filter(s => s.item === unseen.item).length
+  };
+}
+
+/* ---------- end questions: one page per picture, in the order decorated ---------- */
+const numSelect = name => `<select name="${name}"><option value="">–</option>${Array.from({ length: 11 }, (_, k) => `<option>${k}</option>`).join("")}</select>`;
+function pageQuestions(i) {
+  const t = S.trials[i], p = t.posted.phrase, u = t.unseen.phrase;
+  const est = (name, phrase) => `<div class="q"><label class="qt">Imagine 10 other people do this task later. Out of those 10 people, how many do you think will put ${phrase} on the picture?</label>${numSelect(name)} out of 10</div>`;
+  const ests = S.estimate_order === "posted_first" ? est("est_posted", p) + est("est_unseen", u) : est("est_unseen", u) + est("est_posted", p);
+  render(`<div class="card"><div class="progress">Questions about picture ${i + 1} of 3</div>
+    <h1>Nice decorating. Here is your picture.</h1>
+    <div class="scene-wrap">${sceneSVG(t.scene, "", "static")}</div>
+    <form id="f">
+    <div class="q"><label class="qt">Can you tell us what you made?</label><textarea name="describe"></textarea></div>
+    <div class="q"><label class="qt">Did you put any ${p} on the picture?</label><div class="opts"><label><input type="radio" name="self_report" value="yes"> Yes</label><label><input type="radio" name="self_report" value="no"> No</label></div></div>
+    <div class="q"><label class="qt">Why did you or didn’t you put ${p}?</label><textarea name="why"></textarea></div>
+    ${ests}
+    <div class="row"><span class="err" id="err"></span><span class="spacer"></span><button class="btn" type="submit">Continue</button></div></form></div>`);
+  drawStickers(app.querySelector("svg.scene"), t.stickers);
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    if (!d.describe.trim() || !d.self_report || !d.why.trim() || d.est_posted === "" || d.est_unseen === "") { document.getElementById("err").textContent = "Please answer every question."; return; }
+    t.q = d; if (i < 2) pageQuestions(i + 1); else pageFinal(); };
+}
+function pageFinal() {
+  render(`<div class="card"><h1>Last questions</h1><form id="f">
+    <div class="q"><label class="qt">Why do you think the signs were there?</label><textarea name="why_sign"></textarea></div>
+    <div class="q"><label class="qt">According to what you were told, how many people had done this decorating task before you?</label><div class="opts">
+      <label><input type="radio" name="manip_check" value="first"> Nobody — I was the first</label>
+      <label><input type="radio" name="manip_check" value="many_before"> About ${CONFIG.N_BEFORE} people</label>
+      <label><input type="radio" name="manip_check" value="dont_remember"> I don’t remember</label></div></div>
+    <div class="q"><label class="qt">Any comments about the study? (optional)</label><textarea name="comments"></textarea></div>
+    <div class="row"><span class="err" id="err"></span><span class="spacer"></span><button class="btn" type="submit">Finish</button></div></form></div>`);
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    if (!d.why_sign.trim() || !d.manip_check) { document.getElementById("err").textContent = "Please answer the first two questions."; return; }
+    S.answers = d; pageSave(); };
+}
+
+/* =====================================================================
+   DATA
+   ===================================================================== */
+function toCSV(rows) {
+  const cols = Object.keys(rows[0] || {}), cell = v => { v = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [cols.join(","), ...rows.map(r => cols.map(c => cell(r[c])).join(","))].join("\n");
+}
+function buildData() {
+  const base = { participant_id: S.participant_id, prolific_pid: S.prolific_pid, study_id: S.study_id, prolific_session_id: S.prolific_session_id,
+    session_uid: S.session_uid, study_version: CONFIG.STUDY_VERSION, history_condition: S.history, rule_set: S.rule_set };
+  // FILE 1: one row per picture (3 rows per participant). This is the analysis file.
+  const trials = S.trials.map(t => ({ ...base, trial_index: t.trial_index, scene: t.scene,
+    posted_rule: t.posted.sign, posted_item: t.posted.item, posted_zone: t.posted.zone,
+    unseen_rule: t.unseen.sign, unseen_item: t.unseen.item, unseen_zone: t.unseen.zone,
+    ...t.summary,
+    self_report_broke: t.q.self_report === "yes" ? 1 : 0,
+    est_posted_of_10: t.q.est_posted, est_unseen_of_10: t.q.est_unseen, estimate_order: S.estimate_order,
+    describe: t.q.describe, why: t.q.why, intro_ms: t.intro_ms, decorate_ms: t.decorate_ms,
+    manip_check: S.answers.manip_check, manip_check_correct: +(S.answers.manip_check === S.history),
+    why_sign: S.answers.why_sign, comments: S.answers.comments,
+    scene_order: S.scene_order.join(">"), total_ms: Date.now() - S.t_start, started_utc: new Date(S.t_start).toISOString(),
+    screen_w: window.innerWidth, screen_h: window.innerHeight, user_agent: navigator.userAgent }));
+  // FILE 2: one row per sticker ever placed (lets you redraw any picture exactly).
+  const stickers = S.trials.flatMap(t => t.stickers.map(s => ({ participant_id: S.participant_id, history_condition: S.history, rule_set: S.rule_set,
+    trial_index: t.trial_index, scene: t.scene, sticker_uid: s.uid, item: s.item, x: s.x, y: s.y,
+    in_final_picture: +(s.removed_ms === null), placed_ms: s.placed_ms, removed_ms: s.removed_ms, n_moves: s.n_moves,
+    in_zones: Object.keys(ZONES).filter(z => ZONES[z].scene === t.scene && inZone(z, s.x, s.y)).join("|"),
+    breaks_posted_final: +(s.removed_ms === null && breaks(t.posted, s)), breaks_unseen_final: +(s.removed_ms === null && breaks(t.unseen, s)),
+    broke_posted_ever: +t.ever.posted.has(s.uid), broke_unseen_ever: +t.ever.unseen.has(s.uid),
+    path: s.path.map(p => p.join(" ")).join(";") })));
+  return { trials: toCSV(trials), stickers: toCSV(stickers) };
+}
+async function upload(filename, data) {
+  const r = await fetch("https://pipe.jspsych.org/api/data/", { method: "POST", headers: { "Content-Type": "application/json", Accept: "*/*" },
+    body: JSON.stringify({ experimentID: CONFIG.DATAPIPE_ID, filename, data }) });
+  if (!r.ok) throw new Error("upload failed: " + r.status);
+}
+function downloadLink(name, text, label) {
+  return `<a class="btn secondary" style="text-decoration:none;display:inline-block" download="${name}" href="data:text/csv;charset=utf-8,${encodeURIComponent(text)}">${label}</a>`;
+}
+/* One flat set of fields for Qualtrics: one column per scene x measure, plus the
+   complete record (every sticker) as JSON in break_full. */
+function buildQualtricsFields() {
+  const f = { history_condition: S.history, rule_set: S.rule_set, scene_order: S.scene_order.join(">"),
+    manip_check: S.answers.manip_check, manip_check_correct: +(S.answers.manip_check === S.history),
+    why_sign: S.answers.why_sign, comments: S.answers.comments || "" };
+  S.trials.forEach(t => { const k = t.scene + "_", m = t.summary;
+    f[k + "posted_final"] = m.posted_broken_final; f[k + "posted_ever"] = m.posted_broken_ever;
+    f[k + "unseen_final"] = m.unseen_broken_final; f[k + "unseen_ever"] = m.unseen_broken_ever;
+    f[k + "self_report"] = t.q.self_report === "yes" ? 1 : 0;
+    f[k + "est_posted"] = t.q.est_posted; f[k + "est_unseen"] = t.q.est_unseen;
+    f[k + "describe"] = t.q.describe; f[k + "why"] = t.q.why; });
+  f.break_full = JSON.stringify({ v: CONFIG.STUDY_VERSION, estimate_order: S.estimate_order, total_ms: Date.now() - S.t_start,
+    trials: S.trials.map(t => ({ scene: t.scene, trial_index: t.trial_index, posted: t.posted.sign, unseen: t.unseen.sign,
+      intro_ms: t.intro_ms, decorate_ms: t.decorate_ms, ...t.summary,
+      // each sticker: [item, x, y, in final picture, ever broke posted, ever broke unseen]
+      stickers: t.stickers.slice(0, 150).map(s => [s.item, s.x, s.y, +(s.removed_ms === null), +t.ever.posted.has(s.uid), +t.ever.unseen.has(s.uid)]) })) });
+  return f;
+}
+async function pageSaveEmbedded() {
+  render(`<div class="card"><h1>Saving your answers…</h1><p>Please wait a moment.</p></div>`);
+  if (CONFIG.DATAPIPE_ID) {   // optional second copy with the full sticker paths
+    const data = buildData(), stem = `${S.participant_id}_${S.session_uid}`;
+    try { await upload(stem + "_trials.csv", data.trials); await upload(stem + "_stickers.csv", data.stickers); } catch (_) {}
+  }
+  S.finished = true;
+  window.parent.postMessage({ type: "break_task_done", fields: buildQualtricsFields() }, "*");
+  setTimeout(() => render(`<div class="card"><h1>All done with this part.</h1><p>If the page does not move on by itself, please scroll down and click the next button.</p></div>`), 4000);
+}
+async function pageSave() {
+  if (EMBED) return pageSaveEmbedded();
+  const data = buildData(), f1 = `${S.participant_id}_${S.session_uid}_trials.csv`, f2 = `${S.participant_id}_${S.session_uid}_stickers.csv`;
+  let saved = false, failed = false;
+  if (!TEST_MODE) {
+    render(`<div class="card"><h1>Saving your answers…</h1><p>Please do not close this page.</p></div>`);
+    for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+      try { await upload(f1, data.trials); await upload(f2, data.stickers); saved = true; }
+      catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+    }
+    failed = !saved;
+  }
+  S.finished = true;
+  const cc = CONFIG.PROLIFIC_COMPLETION_CODE;
+  render(`<div class="card">${CONFIG.DEBRIEF_HTML}
+    ${failed ? `<p class="err">Your answers could not be saved automatically. Please download both files below and send them to the researcher through Prolific. You will still be paid.</p>` : ""}
+    ${TEST_MODE || failed ? `<div class="row">${downloadLink(f1, data.trials, "Download trials file")}${downloadLink(f2, data.stickers, "Download stickers file")}</div>` : ""}
+    ${cc ? `<div class="row"><a class="btn" style="text-decoration:none" href="https://app.prolific.com/submissions/complete?cc=${encodeURIComponent(cc)}">Return to Prolific to finish</a></div>`
+         : `<p class="hint">(No Prolific completion code set yet.)</p>`}</div>`);
+}
+
+if (EMBED) pageIntro(); else pageConsent();
+</script>
+</body>
+</html>
