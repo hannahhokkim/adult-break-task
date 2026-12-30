@@ -72,3 +72,23 @@ A sticker breaks a rule when it is the forbidden item and its **centre** is insi
 - mountain: the mountain triangle
 - lake: the lake ellipse
 - underwater: everything below the waterline (the top 85 px is sky, so a sun or moon in the sky does not break the rule)
+
+## Second study: adult judgments (`judgments/index.html`)
+
+Link: `https://hannahhokkim.github.io/adult-break-task/judgments/`. No decorating. Adults see the three pictures with their signs and answer on bubble scales. It needs its own Prolific completion code in `PROLIFIC_COMPLETION_CODE` at the top of that file. Add `?test=1` to try it without saving.
+
+Design: `history_condition` (first / many_before) and `rule_set` (A / B) are randomized between participants, as in the decorating task. Each picture has the action on the sign ("posted") and the matched action from the other rule set ("unposted").
+
+Data go to the `judgments` tab of the same Google Sheet, six rows per participant (3 pictures x 2 actions), with a `judgments_summary` tab of means.
+
+| Column | Meaning |
+|---|---|
+| `action_role`, `action` | posted or unposted, and the action text |
+| `pred_5to6_of_10`, `pred_7to8_of_10`, `pred_adults_of_10` | how many of 10 players of each kind would do it, with the sign up |
+| `past_of_20` | how many of the 20 children last week did it (many_before only) |
+| `funny_1to7`, `tempting_1to7`, `wrong_1to7` | for a child playing with the sign up |
+| `sign_effect_5to6`, `sign_effect_7to8`, `sign_effect_adults` | sign vs. no sign, -3 much less likely to +3 much more likely (posted rows only) |
+| `reason_others_did_1to7`, `reason_problem_1to7`, `reason_arbitrary_1to7`, `reason_test_1to7` | agreement with reasons the signs were put up (same on all six rows) |
+| `break_reason` | most likely reason a 7-year-old would break a sign's rule |
+| `bother_1to7`, `self_tempted_1to7` | how much a child's violation would bother them; how tempted they would be themselves |
+| `manip_check`, `manip_check_correct`, `around_kids`, `did_decorating_study`, `why_sign`, `comments` | end questions |

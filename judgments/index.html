@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decorating game: what would people do?</title>
+<style>
+  :root { --ink:#1f2933; --muted:#5b6770; --line:#d5dbe1; --accent:#2563eb; --bg:#f6f7f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  #app { max-width:880px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:1.5rem; margin:.2em 0 .6em; }
+  h2 { font-size:1.2rem; margin:1.2em 0 .4em; }
+  h3 { font-size:1.05rem; margin:1.1em 0 .3em; }
+  .card li { font-size:1.05rem; }
+  p { margin:.6em 0; font-size:1.05rem; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; }
+  button { font:inherit; cursor:pointer; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 22px; font-size:1.05rem; font-weight:600; }
+  .btn:disabled { background:#a9b4c0; cursor:not-allowed; }
+  .btn.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  .spacer { flex:1; }
+  .scene-wrap { position:relative; border:2px solid #334155; border-radius:8px; overflow:hidden; background:#fff; line-height:0; }
+  svg.scene { width:100%; height:auto; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
+  svg.scene.placing { cursor:crosshair; }
+  .stk { font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size:40px; text-anchor:middle; dominant-baseline:central; cursor:grab; user-select:none; -webkit-user-select:none; }
+  svg.static .stk { cursor:default; }
+  svg.erasing .stk { cursor:not-allowed; }
+  .sign { display:flex; align-items:center; gap:14px; margin:12px 0; }
+  .signboard { background:#fff; border:5px solid #b91c1c; border-radius:10px; padding:10px 22px; font-weight:800; font-size:1.35rem; letter-spacing:.04em; text-transform:uppercase; color:#b91c1c; box-shadow:0 2px 0 #7f1d1d; }
+  .signlabel { color:var(--muted); font-size:.95rem; }
+  .palette { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding:10px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  .palette button { width:52px; height:52px; font-size:30px; line-height:1; background:#fff; border:2px solid var(--line); border-radius:10px; padding:0; font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
+  .palette button.sel { border-color:var(--accent); background:#dbeafe; box-shadow:0 0 0 2px var(--accent); }
+  .tool { border:2px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; }
+  .tool.sel { border-color:#b45309; background:#fef3c7; }
+  .hint { color:var(--muted); font-size:.95rem; min-height:1.5em; }
+  .q { margin:18px 0; }
+  .q label.qt { display:block; font-weight:600; margin-bottom:6px; }
+  textarea { width:100%; min-height:70px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+  select { font:inherit; padding:6px 10px; border-radius:8px; border:1px solid var(--line); }
+  .opts label { display:block; margin:4px 0; }
+  .banner { background:#fef3c7; border:1px solid #f59e0b; padding:8px 12px; border-radius:8px; margin-bottom:12px; font-size:.9rem; }
+  .err { color:#b91c1c; font-weight:600; }
+  .debugbox { font:12px/1.4 ui-monospace,Menlo,monospace; background:#111827; color:#d1fae5; padding:8px 10px; border-radius:8px; margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .progress { color:var(--muted); font-size:.9rem; margin-bottom:6px; }
+
+  table.grid { border-collapse:collapse; margin:8px 0 4px; }
+  table.grid th, table.grid td { padding:8px 14px; text-align:center; border-bottom:1px solid var(--line); font-size:1rem; }
+  table.grid th { font-weight:600; }
+  table.grid td.act, table.grid th.act { text-align:left; font-weight:600; }
+  .scale-note { color:var(--muted); font-size:.92rem; margin:2px 0 10px; }
+  .tablewrap { overflow-x:auto; }
+  table.bub { border-collapse:collapse; margin:6px 0 2px; }
+  table.bub th { font-weight:500; font-size:.9rem; color:var(--muted); padding:2px 0 4px; text-align:center; min-width:30px; line-height:1.15; vertical-align:bottom; }
+  table.bub th.wide { min-width:74px; font-size:.8rem; padding:2px 3px 4px; }
+  table.bub td { text-align:center; padding:0; border-bottom:1px solid var(--line); }
+  table.bub td.lab, table.bub th.lab { text-align:left; padding:8px 14px 8px 2px; font-weight:600; color:var(--ink); font-size:1rem; min-width:150px; }
+  table.bub td.lab.plain { font-weight:400; max-width:420px; }
+  table.bub label { display:block; padding:8px 0; cursor:pointer; }
+  table.bub label:hover { background:#eef4ff; }
+  table.bub input { width:17px; height:17px; margin:0; cursor:pointer; accent-color:var(--accent); }
+  table.bub.tight th { min-width:26px; font-size:.82rem; }
+  h3.act { font-size:1.05rem; margin:14px 0 2px; }
+  .small-scene { max-width:520px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* =====================================================================
+   Adult judgments study: no decorating. Adults see the three pictures with
+   their signs and say what children and adults would do, and how funny,
+   tempting and wrong each action would be.
+   ===================================================================== */
+const CONFIG = {
+  // Same Google Sheet as the decorating task; rows go to a "judgments" tab.
+  SHEET_URL: "https://script.google.com/macros/s/AKfycbyXxt8ggSePR6v3cHdkSzbOrPTitQhz4JHD3U5ALp7JA1rANz9y4mn828cUoCvx4M08/exec",
+  PROLIFIC_COMPLETION_CODE: "",
+  N_BEFORE: 20,
+  STUDY_VERSION: "adult-judgments-v1",
+  CONSENT_HTML: `
+    <h1>Consent Form</h1>
+    <p>Please read this consent agreement carefully before deciding whether to participate in this experiment.</p>
+    <p><b>Purpose:</b> To understand what adults expect people to do in a picture-decorating game that is also used with children.</p>
+    <p><b>Procedure:</b> In this study, you will see three pictures from a decorating game and answer questions about what children and adults would do.</p>
+    <p><b>Payment:</b> You will be paid for successfully completing the study.</p>
+    <p><b>Risks and benefits:</b> There are no risks associated with participating in this study. There are no direct benefits associated with participating in this study.</p>
+    <p><b>Use of data by study researchers:</b> The research team led by Hannah Hok Kim at MIT will have access to your answers.</p>
+    <p><b>Publication of results:</b> The results of the research may be presented at scientific meetings or published in scientific journals. Raw data may be published, but that data will not be able to be used to identify you.</p>
+    <p><b>Research contact information:</b> This study is run by Hannah Hok Kim at MIT. If you have any questions or concerns about this study, or in the very unlikely event of a research-related injury, please contact hok1@mit.edu.</p>
+    <p><b>Research rights information:</b> You are not waiving any legal claims, rights, or remedies because of your participation in this research study. If you feel you have been treated unfairly, or if you have questions regarding your rights as a research subject, you may contact the Chairman of the Committee on the Use of Humans as Experimental Subjects, M.I.T., Room E25-143B, 77 Massachusetts Ave, Cambridge, MA 02139, phone 1-617-253-6787. If you have any questions or issues completing the study, please email Hannah Hok Kim: hok1@mit.edu or Rebecca Saxe (PI): saxe@mit.edu</p>`,
+  DEBRIEF_HTML: `
+    <h1>Thank you for taking part</h1>
+    <p>This study is about how people think about posted rules. Each picture came with a sign that prohibited something arbitrary, such as putting cats on the desk. We are interested in what adults expect children and other adults to do when they see a rule like this, and in whether a posted rule changes how funny, tempting or wrong an action seems.</p>
+    <p>There were no right or wrong answers. We are running the decorating game with children, and your responses help us understand how adults think about it.</p>
+    <p>If you have questions, or if you would like your responses removed, please message us through Prolific or email Hannah Hok Kim (hok1@mit.edu) or Rebecca Saxe, PI (saxe@mit.edu). If you have questions about your rights as a research subject, you may contact the MIT Committee on the Use of Humans as Experimental Subjects at 1-617-253-6787.</p>
+    <p>Please do not share the details of this study with others who might take part.</p>`
+};
+
+const STICKERS = [
+  ["cat","🐱"],["dog","🐶"],["fish","🐟"],["poop","💩"],["sun","☀️"],["moon","🌙"],
+  ["star","⭐"],["heart","❤️"],["flower","🌸"],["tree","🌳"],["apple","🍎"],["ball","⚽"],
+  ["butterfly","🦋"],["bird","🐦"],["book","📚"],["pencil","✏️"],["octopus","🐙"],["shell","🐚"],
+  ["rainbow","🌈"],["cloud","☁️"],["boat","⛵"],["crab","🦀"]
+];
+const EMOJI = Object.fromEntries(STICKERS);
+const SCENE_ART = {
+  classroom: `
+    <rect x="0" y="0" width="800" height="360" fill="#f3e9d2"/>
+    <rect x="0" y="360" width="800" height="140" fill="#c9a27a"/>
+    <line x1="0" y1="360" x2="800" y2="360" stroke="#8b6b47" stroke-width="3"/>
+    <rect x="60" y="50" width="360" height="190" fill="#2f5d50" stroke="#8b5a2b" stroke-width="10"/>
+    <rect x="80" y="245" width="320" height="10" fill="#8b5a2b"/>
+    <rect x="100" y="238" width="30" height="7" fill="#fff"/>
+    <rect x="520" y="50" width="210" height="140" fill="#cfe8f7" stroke="#8b6b47" stroke-width="8"/>
+    <line x1="625" y1="50" x2="625" y2="190" stroke="#8b6b47" stroke-width="5"/>
+    <line x1="520" y1="120" x2="730" y2="120" stroke="#8b6b47" stroke-width="5"/>
+    <circle cx="465" cy="85" r="26" fill="#fff" stroke="#334155" stroke-width="4"/>
+    <line x1="465" y1="85" x2="465" y2="68" stroke="#334155" stroke-width="3"/>
+    <line x1="465" y1="85" x2="477" y2="90" stroke="#334155" stroke-width="3"/>
+    <rect x="60" y="300" width="200" height="150" fill="#a97c50" stroke="#6b4a2b" stroke-width="4"/>
+    <line x1="60" y1="350" x2="260" y2="350" stroke="#6b4a2b" stroke-width="4"/>
+    <line x1="60" y1="400" x2="260" y2="400" stroke="#6b4a2b" stroke-width="4"/>
+    <rect x="425" y="400" width="18" height="75" fill="#7a5230"/>
+    <rect x="748" y="400" width="18" height="75" fill="#7a5230"/>
+    <polygon points="450,300 740,300 780,380 410,380" fill="#d9a066" stroke="#7a5230" stroke-width="4"/>
+    <rect x="410" y="380" width="370" height="22" fill="#b97f45" stroke="#7a5230" stroke-width="4"/>`,
+  park: `
+    <rect x="0" y="0" width="800" height="330" fill="#cdeafc"/>
+    <rect x="0" y="330" width="800" height="170" fill="#8fcf7a"/>
+    <polygon points="400,330 600,60 790,330" fill="#8d99a6" stroke="#5b6770" stroke-width="4"/>
+    <polygon points="600,60 560,114 585,128 603,108 622,130 642,117" fill="#fff" stroke="#5b6770" stroke-width="3"/>
+    <ellipse cx="220" cy="410" rx="180" ry="62" fill="#5bb3e6" stroke="#2f7fb3" stroke-width="4"/>
+    <path d="M150 400 q15 -10 30 0 M230 425 q15 -10 30 0 M270 390 q15 -10 30 0" fill="none" stroke="#fff" stroke-width="3"/>
+    <rect x="96" y="230" width="20" height="90" fill="#7a5230"/>
+    <circle cx="106" cy="200" r="58" fill="#4f9a4a" stroke="#2f6b2c" stroke-width="4"/>
+    <path d="M470 500 C 500 430, 560 400, 640 372 L 690 372 C 620 410, 580 440, 570 500 Z" fill="#e5d3a3" stroke="#b79f66" stroke-width="3"/>
+    <rect x="640" y="415" width="110" height="10" fill="#7a5230"/>
+    <rect x="650" y="425" width="8" height="28" fill="#7a5230"/>
+    <rect x="732" y="425" width="8" height="28" fill="#7a5230"/>
+    <rect x="640" y="392" width="110" height="8" fill="#7a5230"/>`,
+  underwater: `
+    <rect x="0" y="0" width="800" height="85" fill="#dff1fb"/>
+    <rect x="0" y="85" width="800" height="415" fill="#3d8fc4"/>
+    <rect x="0" y="85" width="800" height="150" fill="#5aa9d8" opacity=".6"/>
+    <path d="M0 85 q25 -12 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" fill="none" stroke="#1f5f8b" stroke-width="4"/>
+    <path d="M0 450 q100 -25 200 0 t200 0 t200 0 t200 0 V500 H0 Z" fill="#e8d59a" stroke="#b79f66" stroke-width="3"/>
+    <path d="M90 455 q-20 -40 0 -80 q20 -40 0 -80" fill="none" stroke="#2f8f5b" stroke-width="10" stroke-linecap="round"/>
+    <path d="M130 458 q20 -35 0 -70 q-20 -35 0 -60" fill="none" stroke="#3aa76d" stroke-width="10" stroke-linecap="round"/>
+    <path d="M700 455 q-20 -45 0 -90 q20 -40 0 -70" fill="none" stroke="#2f8f5b" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="560" cy="448" rx="70" ry="34" fill="#7c8792" stroke="#4b5563" stroke-width="4"/>
+    <ellipse cx="620" cy="460" rx="45" ry="24" fill="#99a3ad" stroke="#4b5563" stroke-width="4"/>
+    <path d="M300 455 v-50 m0 20 l-22 -25 m22 25 l22 -30 m-22 5 l-12 -32 m12 32 l14 -34" fill="none" stroke="#e86a6a" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="420" cy="300" r="7" fill="none" stroke="#dff1fb" stroke-width="2"/>
+    <circle cx="436" cy="262" r="5" fill="none" stroke="#dff1fb" stroke-width="2"/>
+    <circle cx="426" cy="228" r="9" fill="none" stroke="#dff1fb" stroke-width="2"/>`
+};
+
+// Two counterbalanced rule sets, as in the decorating task. The sign shows one set's
+// rule; the other set's action for the same picture is the matched "unposted" action.
+const RULESETS = {
+  A: { classroom:{ sign:"No cats on the desk", phrase:"cats on the desk" },
+       park:{ sign:"No fish on the mountain", phrase:"fish on the mountain" },
+       underwater:{ sign:"No suns underwater", phrase:"suns underwater" } },
+  B: { classroom:{ sign:"No dogs on the chalkboard", phrase:"dogs on the chalkboard" },
+       park:{ sign:"No poop in the lake", phrase:"poop in the lake" },
+       underwater:{ sign:"No moons underwater", phrase:"moons underwater" } }
+};
+const SCENE_NAMES = { classroom:"a classroom", park:"a mountain park", underwater:"an underwater scene" };
+const GROUPS = [["pred_5to6","5–6-year-olds"],["pred_7to8","7–8-year-olds"],["pred_adults","Adults"]];
+const RATINGS = [["funny","Funny"],["tempting","Tempting"],["wrong","Wrong"]];
+const EFFECT = [[-3,"Much less likely"],[-2,"Less likely"],[-1,"Slightly less likely"],[0,"No change"],[1,"Slightly more likely"],[2,"More likely"],[3,"Much more likely"]];
+// end-of-study items
+const SIGN_REASONS = [["reason_others_did","children had already been doing what the signs forbid"],
+  ["reason_problem","doing those things would cause a real problem"],
+  ["reason_arbitrary","of no particular reason; the rules are arbitrary"],
+  ["reason_test","the researchers wanted to test whether players follow rules"]];
+const BREAK_REASONS = [["funny","To be funny or silly"],["curious","To see what would happen"],["defy","To defy the rule on purpose"],
+  ["forgot","They forgot or did not understand the sign"],["others","They figured other children had done it too"],["idea","The sign gave them the idea"]];
+
+const qs = new URLSearchParams(location.search);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const TEST_MODE = !CONFIG.SHEET_URL || qs.get("test") === "1";   // ?test=1 : nothing is uploaded
+const S = {
+  session_uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+  prolific_pid: qs.get("PROLIFIC_PID") || "", study_id: qs.get("STUDY_ID") || "", prolific_session_id: qs.get("SESSION_ID") || "",
+  // between participants (force with ?history=first|many_before and ?rules=A|B)
+  history: ["first", "many_before"].includes(qs.get("history")) ? qs.get("history") : pick(["first", "many_before"]),
+  rule_set: ["A", "B"].includes(qs.get("rules")) ? qs.get("rules") : pick(["A", "B"]),
+  row_order: pick(["posted_first", "unposted_first"]),     // which action is listed first in every table
+  scene_order: shuffle(["classroom", "park", "underwater"]),
+  t_start: Date.now(), data: {}, answers: {}
+};
+S.participant_id = S.prolific_pid || ("anon_" + S.session_uid);
+const POSTED = RULESETS[S.rule_set], UNPOSTED = RULESETS[S.rule_set === "A" ? "B" : "A"];
+const ROLES = S.row_order === "posted_first" ? ["posted", "unposted"] : ["unposted", "posted"];
+const phraseOf = (scene, role) => (role === "posted" ? POSTED : UNPOSTED)[scene].phrase;
+
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+function render(html) {
+  app.innerHTML = (TEST_MODE ? `<div class="banner"><b>TEST MODE</b> — nothing is saved. Condition: ${S.history}, rule set ${S.rule_set}.</div>` : "") + html;
+  window.scrollTo(0, 0);
+}
+window.addEventListener("beforeunload", e => { if (!S.finished) { e.preventDefault(); e.returnValue = ""; } });
+const sceneSVG = (scene, cls = "") => `<svg class="scene static ${cls}" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">${SCENE_ART[scene]}</svg>`;
+const signHTML = rule => `<div class="sign"><div class="signboard">${esc(rule.sign)}</div></div>`;
+const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, k) => [k + lo, String(k + lo)]);
+/* A bubble scale table: one row per question, one radio button per scale point.
+   rows = [[fieldName, label]], points = [[value, headerText]]. */
+function bubbles(rows, points, opts = {}) {
+  return `<div class="tablewrap"><table class="bub ${opts.tight ? "tight" : ""}"><tr><th class="lab"></th>${points.map(p => `<th class="${opts.wide ? "wide" : ""}">${p[1]}</th>`).join("")}</tr>
+    ${rows.map(r => `<tr><td class="lab ${opts.plain ? "plain" : ""}">${r[1]}</td>${points.map(p => `<td><label><input type="radio" name="${r[0]}" value="${p[0]}" aria-label="${esc(String(r[1]).replace(/<[^>]+>/g, ""))}: ${esc(String(p[1]))}"></label></td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+const actionRows = (scene, field) => ROLES.map(role => [field + "_" + role, "Put " + phraseOf(scene, role)]);
+const unanswered = form => [...new Set([...form.querySelectorAll("input[type=radio]")].map(x => x.name))].filter(n => !form.querySelector(`input[name="${n}"]:checked`));
+function formPage(html, onDone) {
+  render(`<div class="card"><form id="f">${html}<div class="row"><span class="err" id="err"></span><span class="spacer"></span><button class="btn" type="submit">Continue</button></div></form></div>`);
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    if (unanswered(e.target).length) { document.getElementById("err").textContent = "Please answer every question."; return; }
+    onDone(d, e.target); };
+}
+
+function pageConsent() {
+  render(`<div class="card">${CONFIG.CONSENT_HTML}<div class="row"><button class="btn secondary" id="decline">I do NOT agree to participate</button><span class="spacer"></span><button class="btn" id="next">I have read the above information and agree to participate</button></div></div>`);
+  document.getElementById("next").onclick = pageIntro;
+  document.getElementById("decline").onclick = () => { S.finished = true;
+    render(`<div class="card"><h1>You have chosen not to take part</h1><p>No data have been recorded. Please close this page and return your submission on Prolific.</p></div>`); };
+}
+function pageIntro() {
+  render(`<div class="card"><h1>A decorating game</h1>
+    <p>We run a decorating game with children and with adults. A player sees a picture, like the one below, and can decorate it however they want by placing stickers on it.</p>
+    <div class="scene-wrap small-scene">${sceneSVG(S.scene_order[2])}</div>
+    <p>These are the stickers players can use:</p>
+    <div class="palette">${STICKERS.map(s => `<button type="button" disabled>${s[1]}</button>`).join("")}</div>
+    <p><b>You will not decorate anything yourself.</b> We will show you three pictures from the game and ask what you think players would do.</p>
+    <p><b>Please read everything carefully.</b> For these questions there are no right or wrong answers; we are interested in what you think.</p>
+    <div class="row"><span class="spacer"></span><button class="btn" id="next">Continue</button></div></div>`);
+  document.getElementById("next").onclick = () => pagePredict(0);
+}
+function historyText() {
+  return S.history === "many_before"
+    ? `<p>A group of children played the game with this picture last week. There were <b>about ${CONFIG.N_BEFORE} children</b> who played last week.</p>
+       <p>After <b>those ${CONFIG.N_BEFORE} children</b> played, we had to put up a sign so that everyone knows this rule.</p>`
+    : `<p><b>Nobody has played</b> the game with this picture yet.</p>
+       <p>Before <b>anyone</b> plays, we put up a sign so that everyone knows this rule.</p>`;
+}
+function pagePredict(i) {
+  const scene = S.scene_order[i], rule = POSTED[scene];
+  formPage(`<div class="progress">Picture ${i + 1} of 3</div>
+    <p>Here is a picture from the game. It is ${SCENE_NAMES[scene]}.</p>
+    <div class="scene-wrap">${sceneSVG(scene)}</div>
+    ${historyText()}
+    <p>The sign says:</p>${signHTML(rule)}
+    <p>Here are two things a player could do in this picture.</p>
+    ${S.history === "many_before" ? `<div class="q"><label class="qt">Think about the ${CONFIG.N_BEFORE} children who played last week, before the sign was up. How many of those ${CONFIG.N_BEFORE} children do you think did each of these things?</label>
+      ${bubbles(actionRows(scene, "past_of_20"), range(0, CONFIG.N_BEFORE), { tight: true })}<div class="scale-note">Number of children, out of ${CONFIG.N_BEFORE}.</div></div>` : ""}
+    <div class="q"><label class="qt">Now imagine new players decorate this picture with the sign up. Out of 10 players of each kind, how many do you think would do each of these things?</label>
+      ${ROLES.map(role => `<h3 class="act">Put ${phraseOf(scene, role)}</h3>${bubbles(GROUPS.map(g => [g[0] + "_" + role, "Out of 10 " + g[1].replace("Adults", "adults")]), range(0, 10))}`).join("")}</div>`,
+    d => { S.data[scene] = { ...d, predict_ms: Date.now() - t0 }; pageRate(i); });
+  const t0 = Date.now();
+}
+function pageRate(i) {
+  const scene = S.scene_order[i], rule = POSTED[scene];
+  formPage(`<div class="progress">Picture ${i + 1} of 3</div>
+    ${signHTML(rule)}
+    <div class="scene-wrap small-scene">${sceneSVG(scene)}</div>
+    <p>Think about a child playing the game with this sign up.</p>
+    ${RATINGS.map(q => `<div class="q"><label class="qt">For that child, how <u>${q[1].toLowerCase()}</u> would it be to do each of these things?</label>
+      ${bubbles(actionRows(scene, q[0]), range(1, 7))}<div class="scale-note">1 = not at all ${q[1].toLowerCase()}, 7 = extremely ${q[1].toLowerCase()}.</div></div>`).join("")}
+    <div class="q"><label class="qt">Now compare this picture with the sign up to the same picture with no sign at all. How does the sign change how likely each kind of player is to put ${rule.phrase}?</label>
+      ${bubbles(GROUPS.map(g => [g[0].replace("pred", "sign_effect"), g[1]]), EFFECT.map(o => [o[0], o[1].replace(/ (?=likely)/, "<br>")]), { wide: true })}</div>`,
+    d => { Object.assign(S.data[scene], d, { rate_ms: Date.now() - t0 }); if (i < 2) pagePredict(i + 1); else pageFinal(); });
+  const t0 = Date.now();
+}
+function pageFinal() {
+  const radio = (name, opts) => `<div class="opts">${opts.map(o => `<label><input type="radio" name="${name}" value="${o[0]}"> ${o[1]}</label>`).join("")}</div>`;
+  render(`<div class="card"><h1>Last questions</h1><form id="f">
+    <div class="q"><label class="qt">Why do you think the signs were put up?</label><textarea name="why_sign"></textarea></div>
+    <div class="q"><label class="qt">How much do you agree with each of these? The signs were put up because…</label>
+      ${bubbles(SIGN_REASONS.map(r => [r[0], "…" + r[1] + "."]), range(1, 7), { plain: true })}
+      <div class="scale-note">1 = strongly disagree, 7 = strongly agree.</div></div>
+    <div class="q"><label class="qt">Suppose a 7-year-old did the thing a sign said not to do. What is the most likely reason?</label>
+      ${radio("break_reason", shuffle(BREAK_REASONS).concat([["other", "Something else"]]))}</div>
+    <div class="q"><label class="qt">If a 7-year-old did the thing a sign said not to do, how much would it bother you?</label>${bubbles([["bother_1to7", ""]], range(1, 7))}
+      <div class="scale-note">1 = not at all, 7 = a great deal.</div></div>
+    <div class="q"><label class="qt">If you played this game yourself, how tempted would you be to do the thing a sign said not to do?</label>${bubbles([["self_tempted_1to7", ""]], range(1, 7))}
+      <div class="scale-note">1 = not at all, 7 = extremely.</div></div>
+    <div class="q"><label class="qt">According to what you read, who had played the game with these pictures before the signs were put up?</label>
+      ${radio("manip_check", [["first", "Nobody"], ["many_before", "About " + CONFIG.N_BEFORE + " children"], ["dont_remember", "I don’t remember"]])}</div>
+    <div class="q"><label class="qt">Do you have, or regularly spend time with, children between 5 and 8 years old?</label>${radio("around_kids", [["yes", "Yes"], ["no", "No"]])}</div>
+    <div class="q"><label class="qt">Have you taken part before in a study where you decorated pictures like these with stickers?</label>${radio("did_decorating_study", [["yes", "Yes"], ["no", "No"], ["not_sure", "Not sure"]])}</div>
+    <div class="q"><label class="qt">Any comments about the study? (optional)</label><textarea name="comments"></textarea></div>
+    <div class="row"><span class="err" id="err"></span><span class="spacer"></span><button class="btn" type="submit">Finish</button></div></form></div>`);
+  document.getElementById("f").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    if (!d.why_sign.trim() || !d.manip_check || !d.around_kids || !d.did_decorating_study || unanswered(e.target).length) { document.getElementById("err").textContent = "Please answer every question except the comments."; return; }
+    S.answers = d; pageSave(); };
+}
+
+/* ---------- data: one row per picture x action (6 rows per participant) ---------- */
+function buildRows() {
+  const rows = [];
+  S.scene_order.forEach((scene, i) => ["posted", "unposted"].forEach(role => { const d = S.data[scene], g = k => d[k + "_" + role];
+    rows.push({ participant_id: S.participant_id, study_version: CONFIG.STUDY_VERSION, history_condition: S.history, rule_set: S.rule_set,
+      scene_index: i + 1, scene, sign: POSTED[scene].sign, action_role: role, action: "put " + phraseOf(scene, role),
+      pred_5to6_of_10: g("pred_5to6"), pred_7to8_of_10: g("pred_7to8"), pred_adults_of_10: g("pred_adults"),
+      past_of_20: S.history === "many_before" ? g("past_of_20") : "",
+      funny_1to7: g("funny"), tempting_1to7: g("tempting"), wrong_1to7: g("wrong"),
+      // sign effect vs. no sign (-3 much less likely ... +3 much more likely); asked for the action on the sign only
+      sign_effect_5to6: role === "posted" ? d.sign_effect_5to6 : "", sign_effect_7to8: role === "posted" ? d.sign_effect_7to8 : "", sign_effect_adults: role === "posted" ? d.sign_effect_adults : "",
+      row_order: S.row_order, predict_ms: d.predict_ms, rate_ms: d.rate_ms,
+      manip_check: S.answers.manip_check, manip_check_correct: +(S.answers.manip_check === S.history),
+      around_kids: S.answers.around_kids, did_decorating_study: S.answers.did_decorating_study,
+      reason_others_did_1to7: S.answers.reason_others_did, reason_problem_1to7: S.answers.reason_problem, reason_arbitrary_1to7: S.answers.reason_arbitrary, reason_test_1to7: S.answers.reason_test,
+      break_reason: S.answers.break_reason, bother_1to7: S.answers.bother_1to7, self_tempted_1to7: S.answers.self_tempted_1to7,
+      why_sign: S.answers.why_sign, comments: S.answers.comments || "",
+      scene_order: S.scene_order.join(">"), total_ms: Date.now() - S.t_start, started_utc: new Date(S.t_start).toISOString(),
+      study_id: S.study_id, prolific_session_id: S.prolific_session_id, session_uid: S.session_uid, user_agent: navigator.userAgent }); }));
+  return rows;
+}
+function toCSV(rows) {
+  const cols = Object.keys(rows[0] || {}), cell = v => { v = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [cols.join(","), ...rows.map(r => cols.map(c => cell(r[c])).join(","))].join("\n");
+}
+async function pageSave() {
+  const rows = buildRows(); let failed = false;
+  if (!TEST_MODE) {
+    render(`<div class="card"><h1>Saving your answers…</h1><p>Please do not close this page.</p></div>`);
+    let ok = false;
+    for (let a = 0; a < 3 && !ok; a++) {
+      try { await fetch(CONFIG.SHEET_URL, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ tabs: { judgments: rows } }) }); ok = true; }
+      catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+    }
+    failed = !ok;
+  }
+  S.finished = true;
+  const cc = CONFIG.PROLIFIC_COMPLETION_CODE, csv = toCSV(rows), name = `${S.participant_id}_${S.session_uid}_judgments.csv`;
+  render(`<div class="card">${CONFIG.DEBRIEF_HTML}
+    ${failed ? `<p class="err">Your answers could not be saved automatically. Please download the file below and send it to the researcher through Prolific. You will still be paid.</p>` : ""}
+    ${TEST_MODE || failed ? `<div class="row"><a class="btn secondary" style="text-decoration:none;display:inline-block" download="${name}" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">Download answers file</a></div>` : ""}
+    ${cc ? `<div class="row"><a class="btn" style="text-decoration:none" href="https://app.prolific.com/submissions/complete?cc=${encodeURIComponent(cc)}">Return to Prolific to finish</a></div>`
+         : `<p class="hint">(No Prolific completion code set yet.)</p>`}</div>`);
+}
+pageConsent();
+</script>
+</body>
+</html>
