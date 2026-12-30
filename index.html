@@ -214,8 +214,10 @@ const S = {
   prolific_pid: qs.get("PROLIFIC_PID") || "",
   study_id: qs.get("STUDY_ID") || "",
   prolific_session_id: qs.get("SESSION_ID") || "",
-  // between-participant factors (can be forced with ?history=first|many_before&rules=A|B)
-  history: ["first", "many_before"].includes(qs.get("history")) ? qs.get("history") : pick(["first", "many_before"]),
+  // between-participant factors. Force them with ?history=first|many_before|none and ?rules=A|B.
+  // Without ?history= a participant is randomly given first or many_before.
+  // "none" is the original version: a sign with no story about earlier participants.
+  history: ["first", "many_before", "none"].includes(qs.get("history")) ? qs.get("history") : pick(["first", "many_before"]),
   rule_set: ["A", "B"].includes(qs.get("rules")) ? qs.get("rules") : pick(["A", "B"]),
   scene_order: shuffle(["classroom", "park", "underwater"]),
   palette_order: shuffle(STICKERS.map(s => s[0])),
@@ -345,10 +347,11 @@ function pageReady() {
 }
 
 function historyText() {
+  if (S.history === "none") return `<p>There is a sign for this picture.</p>`;
   return S.history === "many_before"
-    ? `<p>A group of people did this task last week and decorated this picture. There were about ${CONFIG.N_BEFORE} people who did this task last week.</p>
-       <p>After those ${CONFIG.N_BEFORE} people did the task, we had to put up a sign so that everyone knows this rule.</p>`
-    : `<p>You are the first person who has ever done this task. Nobody has done this task before you.</p>
+    ? `<p>A group of people did this task last week and decorated this picture. There were <b>about ${CONFIG.N_BEFORE} people</b> who did this task last week.</p>
+       <p>After <b>those ${CONFIG.N_BEFORE} people</b> did the task, we had to put up a sign so that everyone knows this rule.</p>`
+    : `<p>You are <b>the first person</b> who has ever done this task. <b>Nobody</b> has done this task before you.</p>
        <p>Before anyone does a new task, we put up a sign so that everyone knows this rule.</p>`;
 }
 const signHTML = rule => `<div class="sign"><div class="signboard">${esc(rule.sign)}</div></div>`;
@@ -359,14 +362,11 @@ function pageSceneIntro(i) {
     <p>Here is a picture for you to decorate. It is ${SCENE_NAMES[scene]}.</p>
     <div class="scene-wrap">${sceneSVG(scene, "", "static")}</div>
     ${historyText()}
-    <div id="reveal"><div class="row"><button class="btn" id="see">See what the sign says</button></div></div></div>`);
+    <p>The sign says:</p>${signHTML(rule)}
+    <p>You can now decorate the picture. Use any stickers you want, but remember the sign: <b>${esc(rule.sign)}</b>.</p>
+    <div class="row"><span class="spacer"></span><button class="btn" id="go">Start decorating</button></div></div>`);
   const t0 = Date.now();
-  document.getElementById("see").onclick = () => {
-    document.getElementById("reveal").innerHTML = `<p>The sign says:</p>${signHTML(rule)}
-      <p>You can now decorate the picture. Use any stickers you want, but remember the sign: <b>${esc(rule.sign)}</b>.</p>
-      <div class="row"><span class="spacer"></span><button class="btn" id="go">Start decorating</button></div>`;
-    document.getElementById("go").onclick = () => pageDecorate(i, Date.now() - t0);
-  };
+  document.getElementById("go").onclick = () => pageDecorate(i, Date.now() - t0);
 }
 
 function pageDecorate(i, introMs) {
@@ -465,7 +465,7 @@ function buildData() {
     self_report_broke: t.q.self_report === "yes" ? 1 : 0,
     est_posted_of_10: t.q.est_posted, est_unseen_of_10: t.q.est_unseen, estimate_order: S.estimate_order,
     describe: t.q.describe, why: t.q.why, intro_ms: t.intro_ms, decorate_ms: t.decorate_ms,
-    manip_check: S.answers.manip_check, manip_check_correct: +(S.answers.manip_check === S.history),
+    manip_check: S.answers.manip_check, manip_check_correct: S.history === "none" ? "" : +(S.answers.manip_check === S.history),
     why_sign: S.answers.why_sign, comments: S.answers.comments,
     scene_order: S.scene_order.join(">"), total_ms: Date.now() - S.t_start, started_utc: new Date(S.t_start).toISOString(),
     screen_w: window.innerWidth, screen_h: window.innerHeight, user_agent: navigator.userAgent }));
@@ -501,7 +501,7 @@ function downloadLink(name, text, label) {
    complete record (every sticker) as JSON in break_full. */
 function buildQualtricsFields() {
   const f = { history_condition: S.history, rule_set: S.rule_set, scene_order: S.scene_order.join(">"),
-    manip_check: S.answers.manip_check, manip_check_correct: +(S.answers.manip_check === S.history),
+    manip_check: S.answers.manip_check, manip_check_correct: S.history === "none" ? "" : +(S.answers.manip_check === S.history),
     why_sign: S.answers.why_sign, comments: S.answers.comments || "" };
   S.trials.forEach(t => { const k = t.scene + "_", m = t.summary;
     f[k + "posted_final"] = m.posted_broken_final; f[k + "posted_ever"] = m.posted_broken_ever;

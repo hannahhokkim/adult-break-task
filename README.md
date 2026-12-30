@@ -6,7 +6,7 @@ One self-contained file (`index.html`). Adults decorate three scenes with sticke
 
 | Factor | Levels | How assigned |
 |---|---|---|
-| `history_condition` | `first` / `many_before` (20 people last week) | random, between participants |
+| `history_condition` | `first` / `many_before` (20 people last week) | random, or fixed by the link (`?history=first`, `?history=many_before`); `?history=none` gives the original version, a sign with no story |
 | `rule_set` | `A` / `B` | random, between participants |
 | scene order | classroom, park, underwater | shuffled per participant |
 
