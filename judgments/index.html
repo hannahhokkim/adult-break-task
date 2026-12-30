@@ -304,19 +304,21 @@ function pageFinal() {
 /* ---------- data: one row per picture x action (6 rows per participant) ---------- */
 function buildRows() {
   const rows = [];
-  S.scene_order.forEach((scene, i) => ["posted", "unposted"].forEach(role => { const d = S.data[scene], g = k => d[k + "_" + role];
+  // numbers are sent as numbers (not text) so the sheet can average them, negatives included
+  const num = v => v === "" || v === undefined || v === null ? "" : Number(v), A = S.answers;
+  S.scene_order.forEach((scene, i) => ["posted", "unposted"].forEach(role => { const d = S.data[scene], g = k => num(d[k + "_" + role]);
     rows.push({ participant_id: S.participant_id, study_version: CONFIG.STUDY_VERSION, history_condition: S.history, rule_set: S.rule_set,
       scene_index: i + 1, scene, sign: POSTED[scene].sign, action_role: role, action: "put " + phraseOf(scene, role),
       pred_5to6_of_10: g("pred_5to6"), pred_7to8_of_10: g("pred_7to8"), pred_adults_of_10: g("pred_adults"),
       past_of_20: S.history === "many_before" ? g("past_of_20") : "",
       funny_1to7: g("funny"), tempting_1to7: g("tempting"), wrong_1to7: g("wrong"),
       // sign effect vs. no sign (-3 much less likely ... +3 much more likely); asked for the action on the sign only
-      sign_effect_5to6: role === "posted" ? d.sign_effect_5to6 : "", sign_effect_7to8: role === "posted" ? d.sign_effect_7to8 : "", sign_effect_adults: role === "posted" ? d.sign_effect_adults : "",
+      sign_effect_5to6: role === "posted" ? num(d.sign_effect_5to6) : "", sign_effect_7to8: role === "posted" ? num(d.sign_effect_7to8) : "", sign_effect_adults: role === "posted" ? num(d.sign_effect_adults) : "",
       row_order: S.row_order, predict_ms: d.predict_ms, rate_ms: d.rate_ms,
       manip_check: S.answers.manip_check, manip_check_correct: +(S.answers.manip_check === S.history),
       around_kids: S.answers.around_kids, did_decorating_study: S.answers.did_decorating_study,
-      reason_others_did_1to7: S.answers.reason_others_did, reason_problem_1to7: S.answers.reason_problem, reason_arbitrary_1to7: S.answers.reason_arbitrary, reason_test_1to7: S.answers.reason_test,
-      break_reason: S.answers.break_reason, bother_1to7: S.answers.bother_1to7, self_tempted_1to7: S.answers.self_tempted_1to7,
+      reason_others_did_1to7: num(A.reason_others_did), reason_problem_1to7: num(A.reason_problem), reason_arbitrary_1to7: num(A.reason_arbitrary), reason_test_1to7: num(A.reason_test),
+      break_reason: A.break_reason, bother_1to7: num(A.bother_1to7), self_tempted_1to7: num(A.self_tempted_1to7),
       why_sign: S.answers.why_sign, comments: S.answers.comments || "",
       scene_order: S.scene_order.join(">"), total_ms: Date.now() - S.t_start, started_utc: new Date(S.t_start).toISOString(),
       study_id: S.study_id, prolific_session_id: S.prolific_session_id, session_uid: S.session_uid, user_agent: navigator.userAgent }); }));
