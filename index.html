@@ -53,8 +53,12 @@
    CONFIG — the only part you need to edit before running on Prolific
    ===================================================================== */
 const CONFIG = {
-  // DataPipe (https://pipe.jspsych.org) experiment ID. Leave "" for TEST MODE
-  // (nothing is uploaded; the data files are offered as downloads at the end).
+  // Google Sheet web-app URL (see README: "Saving to a Google Sheet"). Each finished
+  // participant is appended to the sheet. Leave "" while testing.
+  SHEET_URL: "",
+  // Optional alternative: DataPipe (https://pipe.jspsych.org) experiment ID.
+  // With both left "" the task is in TEST MODE (nothing is uploaded; the data
+  // files are offered as downloads at the end).
   DATAPIPE_ID: "",
   // Prolific completion code (the part after ?cc= in your completion URL).
   PROLIFIC_COMPLETION_CODE: "",
@@ -203,7 +207,7 @@ const DEBUG = qs.get("debug") === "1";
 // Consent, debrief and the Prolific redirect are then handled by Qualtrics, and the
 // results are handed to Qualtrics when the participant finishes.
 const EMBED = qs.get("embed") === "1";
-const TEST_MODE = !CONFIG.DATAPIPE_ID && !EMBED;
+const TEST_MODE = !CONFIG.DATAPIPE_ID && !CONFIG.SHEET_URL && !EMBED;
 
 const S = {
   session_uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
@@ -227,7 +231,7 @@ const UNSEEN = RULESETS[S.rule_set === "A" ? "B" : "A"];
 const app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 function render(html) {
-  app.innerHTML = (TEST_MODE ? `<div class="banner"><b>TEST MODE</b> — no DataPipe ID set, so nothing is uploaded. Condition: ${S.history}, rule set ${S.rule_set}.</div>` : "") + html;
+  app.innerHTML = (TEST_MODE ? `<div class="banner"><b>TEST MODE</b> — no Google Sheet URL set, so nothing is saved. Condition: ${S.history}, rule set ${S.rule_set}.</div>` : "") + html;
   window.scrollTo(0, 0);
   if (EMBED) try { window.parent.postMessage({ type: "break_task_page" }, "*"); } catch (_) {}
 }
@@ -473,12 +477,22 @@ function buildData() {
     breaks_posted_final: +(s.removed_ms === null && breaks(t.posted, s)), breaks_unseen_final: +(s.removed_ms === null && breaks(t.unseen, s)),
     broke_posted_ever: +t.ever.posted.has(s.uid), broke_unseen_ever: +t.ever.unseen.has(s.uid),
     path: s.path.map(p => p.join(" ")).join(";") })));
-  return { trials: toCSV(trials), stickers: toCSV(stickers) };
+  return { trials: toCSV(trials), stickers: toCSV(stickers), trialRows: trials, stickerRows: stickers };
 }
 async function upload(filename, data) {
   const r = await fetch("https://pipe.jspsych.org/api/data/", { method: "POST", headers: { "Content-Type": "application/json", Accept: "*/*" },
     body: JSON.stringify({ experimentID: CONFIG.DATAPIPE_ID, filename, data }) });
   if (!r.ok) throw new Error("upload failed: " + r.status);
+}
+// Google Sheet: sent as plain text so the browser needs no permission round-trip.
+// The reply cannot be read from a web page, so a completed request counts as saved.
+async function sendToSheet(data) {
+  await fetch(CONFIG.SHEET_URL, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ trials: data.trialRows, stickers: data.stickerRows }) });
+}
+async function saveAll(data, f1, f2) {
+  if (CONFIG.SHEET_URL) await sendToSheet(data);
+  if (CONFIG.DATAPIPE_ID) { await upload(f1, data.trials); await upload(f2, data.stickers); }
 }
 function downloadLink(name, text, label) {
   return `<a class="btn secondary" style="text-decoration:none;display:inline-block" download="${name}" href="data:text/csv;charset=utf-8,${encodeURIComponent(text)}">${label}</a>`;
@@ -504,9 +518,9 @@ function buildQualtricsFields() {
 }
 async function pageSaveEmbedded() {
   render(`<div class="card"><h1>Saving your answers…</h1><p>Please wait a moment.</p></div>`);
-  if (CONFIG.DATAPIPE_ID) {   // optional second copy with the full sticker paths
+  if (CONFIG.DATAPIPE_ID || CONFIG.SHEET_URL) {   // optional second copy with the full sticker paths
     const data = buildData(), stem = `${S.participant_id}_${S.session_uid}`;
-    try { await upload(stem + "_trials.csv", data.trials); await upload(stem + "_stickers.csv", data.stickers); } catch (_) {}
+    try { await saveAll(data, stem + "_trials.csv", stem + "_stickers.csv"); } catch (_) {}
   }
   S.finished = true;
   window.parent.postMessage({ type: "break_task_done", fields: buildQualtricsFields() }, "*");
@@ -519,7 +533,7 @@ async function pageSave() {
   if (!TEST_MODE) {
     render(`<div class="card"><h1>Saving your answers…</h1><p>Please do not close this page.</p></div>`);
     for (let attempt = 0; attempt < 3 && !saved; attempt++) {
-      try { await upload(f1, data.trials); await upload(f2, data.stickers); saved = true; }
+      try { await saveAll(data, f1, f2); saved = true; }
       catch (e) { await new Promise(r => setTimeout(r, 1500)); }
     }
     failed = !saved;

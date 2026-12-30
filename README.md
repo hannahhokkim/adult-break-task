@@ -22,7 +22,9 @@ The set a participant does not see is their "unseen" rule set, coded from the sa
 
 There are two ways to run it. To run it inside a Qualtrics survey, with the data arriving in the Qualtrics export, follow `QUALTRICS_SETUP.md` (only step 4 below is also needed). To run it standalone, follow all the steps below.
 
-1. **Data storage (DataPipe -> OSF).** Create an OSF project, then an experiment at https://pipe.jspsych.org linked to it, and switch on data collection. Paste the experiment ID into `DATAPIPE_ID` at the top of `index.html`.
+1. **Data storage (Google Sheet).** Create a Google Sheet, open Extensions -> Apps Script, replace the contents with `google_sheet_script.gs`, then Deploy -> New deployment -> Web app, with "Execute as: Me" and "Who has access: Anyone". Copy the web app URL into `SHEET_URL` at the top of `index.html`. Each finished participant is appended to a `trials` tab (3 rows each) and a `stickers` tab, and a `summary` tab shows rule-breaking rates by condition. Export with File -> Download.
+
+   Alternative: **DataPipe -> OSF.** Create an OSF project, then an experiment at https://pipe.jspsych.org linked to it, and switch on data collection. Paste the experiment ID into `DATAPIPE_ID` at the top of `index.html`.
 2. **Prolific code.** Paste your completion code into `PROLIFIC_COMPLETION_CODE`.
 3. **Consent and debrief.** Replace the placeholder text in `CONSENT_HTML` and `DEBRIEF_HTML`.
 4. **GitHub Pages.** Put `index.html` in a public repo, then Settings -> Pages -> Deploy from branch -> `main`.
@@ -30,13 +32,13 @@ There are two ways to run it. To run it inside a Qualtrics survey, with the data
    `https://YOURNAME.github.io/YOURREPO/?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`
    Restrict the study to desktop devices.
 
-While `DATAPIPE_ID` is empty the task runs in test mode: nothing uploads and the two data files are offered as downloads on the last page.
+While `SHEET_URL` and `DATAPIPE_ID` are both empty the task runs in test mode: nothing uploads and the two data files are offered as downloads on the last page.
 
 Testing options (add to the URL): `?debug=1` outlines the coded zones and shows live coding; `?history=first` or `?history=many_before` and `?rules=A` or `?rules=B` force a condition.
 
 ## Data
 
-Two CSV files per participant.
+With a Google Sheet these are the `trials` and `stickers` tabs; with DataPipe, two CSV files per participant.
 
 ### `*_trials.csv` (3 rows per participant, one per scene; the analysis file)
 
