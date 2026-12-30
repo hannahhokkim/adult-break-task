@@ -11,6 +11,8 @@
   #app { max-width:880px; margin:0 auto; padding:20px 16px 60px; }
   h1 { font-size:1.5rem; margin:.2em 0 .6em; }
   h2 { font-size:1.2rem; margin:1.2em 0 .4em; }
+  h3 { font-size:1.05rem; margin:1.1em 0 .3em; }
+  .card li { font-size:1.05rem; }
   p { margin:.6em 0; font-size:1.05rem; }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; }
   button { font:inherit; cursor:pointer; }
@@ -68,10 +70,53 @@ const CONFIG = {
   N_BEFORE: 20,
   STUDY_VERSION: "adult-break-v1",
   CONSENT_HTML: `
-    <h1>Consent</h1>
-    <p><b>[REPLACE THIS WITH YOUR IRB-APPROVED CONSENT TEXT.]</b></p>
-    <p>In this study you will decorate three pictures with stickers and answer a few questions. It takes about 6 minutes.</p>
-    <p>By clicking the button below you agree to take part.</p>`,
+    <h1>Consent to take part in research</h1>
+    <h2>Key Information</h2>
+    <p>The following is a short summary of this study to help you decide whether to be a part of this study. More detailed information is listed later in this form.</p>
+    <h3>Why am I being invited to take part in a research study?</h3>
+    <p>We invite you to take part in a research study in order to determine how adults perform on procedures that will be used to assess the cognitive capabilities of infants and children.</p>
+    <h3>What should I know about a research study?</h3>
+    <ul>
+    <li>Someone will explain this research study to you.</li>
+    <li>Whether or not you take part is up to you.</li>
+    <li>Your participation is completely voluntary.</li>
+    <li>You can choose not to take part.</li>
+    <li>You can agree to take part and later change your mind.</li>
+    <li>Your decision will not be held against you.</li>
+    <li>Your refusal to participate will not result in any consequences or any loss of benefits that you are otherwise entitled to receive.</li>
+    <li>You can ask all the questions you want before you decide.</li>
+    </ul>
+    <h3>How long will the research last and what will I do during the study?</h3>
+    <p>We expect that you will be in this research study for one session, lasting between 5-20 minutes.</p>
+    <p>During this study, you will be presented with images, audio clips, or videos. To assess your understanding of these displays, you will be asked questions and will respond by pressing a key, typing a sentence, or selecting a response.</p>
+    <h3>Is there any way being in this study could be bad for me?</h3>
+    <p>We don’t believe there are any risks from participating in this research. There has been no harm to people involved in this study and there are no risks associated with participation.</p>
+    <h3>Will being in this study help me in any way?</h3>
+    <p>We cannot promise any benefits to you due to your participation in the study. However, your participation may aid in improving our understanding of certain phenomena in the field of Developmental Psychology.</p>
+    <h3>What happens if I do not want to be in this research?</h3>
+    <p>Participation in research is completely voluntary. You can decide to participate, not participate, or discontinue participation at any time without penalty or loss of benefits to which you are otherwise entitled.</p>
+    <h2>Detailed Information</h2>
+    <p>The following is more detailed information about this study in addition to the information listed above.</p>
+    <h3>What is the purpose of this research?</h3>
+    <p>This research study contributes to our efforts to understand cognitive development, including people’s developing knowledge of the social world of people, focusing on the development of social reasoning in infants, children, and adults, including reasoning about kinship and social groups.</p>
+    <h3>What happens if I say yes, but I change my mind later?</h3>
+    <p>You can leave the research at any time; it will not be held against you, as your participation in this study is completely voluntary. You may refuse to participate, or you may choose to withdraw from participation at any time, without penalty or loss of benefit to which you are otherwise entitled.</p>
+    <h3>If I take part in this research, how will my privacy be protected? What happens to the information you collect?</h3>
+    <p>All information coded from it will be associated with a code number rather than a name for us to identify it. Only researchers associated with this project will have access to the data. In order to make research transparent to the scientific and broader community, our study design and unidentifiable data are made publicly available on the Open Science Framework (OSF), a network of research materials and collaboration software, but your data will not be in anyway identifiable. Efforts will be made to limit the use and disclosure of your personal Information, including research study records, to people who have a need to review this information. We cannot promise complete secrecy. Organizations that may inspect and copy your information include the IRB and other representatives of this organization.</p>
+    <h3>What else do I need to know?</h3>
+    <p>Compensation - If you agree to take part in this research study, you will be reimbursed at the rate of $15.00/hr or 1.0 course credit/hr for your participation.</p>
+    <h3>Who can I talk to?</h3>
+    <p>If you have questions, concerns, or complaints, or think the research has hurt you, talk to the research team at 617-384-7777. You can also contact the PI, Ashley Thomas, athomas@g.harvard.edu</p>
+    <p>This research has been reviewed and approved by the Harvard University Area Institutional Review Board (“IRB”). You may talk to them at (617) 496- 2847 or cuhs@harvard.edu if:</p>
+    <ul>
+    <li>Your questions, concerns, or complaints are not being answered by the research team.</li>
+    <li>You cannot reach the research team.</li>
+    <li>You want to talk to someone besides the research team.</li>
+    <li>You have questions about your rights as a research subject.</li>
+    <li>You want to get information or provide input about this research.</li>
+    </ul>
+    <p>Protocol #: IRB23-0780 Harvard University-Area IRB</p>
+    <p>By clicking "Yes, I am at least 18 years of age, have read and understand the explanation provided to me and voluntarily agree to participate in this study," you confirm your eligibility and agreement to participate. Please print or save a copy of this page for your records.</p>`,
   DEBRIEF_HTML: `
     <h1>Thank you!</h1>
     <p><b>[REPLACE THIS WITH YOUR DEBRIEFING TEXT.]</b></p>`
@@ -308,7 +353,7 @@ function makeBoard(root, items, onChange) {
    PAGES
    ===================================================================== */
 function pageConsent() {
-  render(`<div class="card">${CONFIG.CONSENT_HTML}<div class="row"><span class="spacer"></span><button class="btn" id="next">I agree — begin</button></div></div>`);
+  render(`<div class="card">${CONFIG.CONSENT_HTML}<div class="row"><span class="spacer"></span><button class="btn" id="next" style="max-width:560px;text-align:left">Yes, I am at least 18 years of age, have read and understand the explanation provided to me and voluntarily agree to participate in this study</button></div></div>`);
   document.getElementById("next").onclick = pageIntro;
 }
 function pageIntro() {
